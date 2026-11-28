@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title>MJP Tracker</title>
+  <meta name="description" content="MJP Tracker">
+  <meta name="theme-color" content="#eaf4fc" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a1520" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <script>
+    // Apply saved theme + unlock state before first paint (no flash).
+    (function () {
+      var d = document.documentElement;
+      try {
+        var t = localStorage.getItem('mjp-theme');
+        if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+        if (localStorage.getItem('mjp-key') === '76deebd570066f10097118b232a398de160b703bcc1ab0e44bd44a8bb79b1245') d.classList.add('unlocked');
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ===== Password gate ===== -->
+  <div class="gate" id="gate">
+    <form class="gate-card" id="gate-form" autocomplete="off">
+      <div class="checker-strip" aria-hidden="true"></div>
+      <div class="gate-lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <h1 class="brand-word">MJP Tracker</h1>
+      <label for="gate-pw" class="label">Password</label>
+      <div class="gate-row">
+        <input id="gate-pw" type="password" autocomplete="current-password" required>
+        <button type="submit" class="btn">Enter</button>
+      </div>
+      <p class="gate-err" id="gate-err" role="alert" hidden>Wrong password. Try again.</p>
+    </form>
+  </div>
+
+  <!-- ===== Dashboard ===== -->
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="flag" aria-hidden="true"></span>
+        <span class="brand-word">MJP Tracker</span>
+      </div>
+      <div class="theme-switch" role="radiogroup" aria-label="Color theme">
+        <button type="button" role="radio" data-theme-set="auto" aria-checked="true">Auto</button>
+        <button type="button" role="radio" data-theme-set="light" aria-checked="false">Light</button>
+        <button type="button" role="radio" data-theme-set="dark" aria-checked="false">Dark</button>
+      </div>
+    </header>
+
+    <main class="grid">
+
+      <!-- Countdown -->
+      <section class="panel countdown" aria-labelledby="cd-h">
+        <div class="panel-head">
+          <h2 id="cd-h" class="label">Countdown to due date</h2>
+          <span class="tag" id="cd-delta">Δ −0d</span>
+        </div>
+        <div class="clock" id="clock" aria-live="off">
+          <div class="unit"><span class="num" id="cd-d">00</span><span class="u">Days</span></div>
+          <div class="unit"><span class="num" id="cd-h2">00</span><span class="u">Hrs</span></div>
+          <div class="unit"><span class="num" id="cd-m">00</span><span class="u">Min</span></div>
+          <div class="unit"><span class="num" id="cd-s">00</span><span class="u">Sec</span></div>
+        </div>
+        <div class="readouts">
+          <div><span class="label">Due</span><span class="mono" id="due-str">Fri · Jan 29, 2027</span></div>
+          <div><span class="label">Gestation</span><span class="mono" id="ga-str">—</span></div>
+          <div><span class="label">Day</span><span class="mono" id="day-str">—</span></div>
+        </div>
+        <div class="race-progress" aria-hidden="true">
+          <div class="race-fill" id="race-fill"></div>
+          <span class="race-flag"></span>
+        </div>
+      </section>
+
+      <!-- Start lights -->
+      <section class="panel lights-panel" aria-labelledby="lt-h">
+        <div class="panel-head">
+          <h2 id="lt-h" class="label">Start lights</h2>
+          <span class="tag" id="lt-count">0 / 5</span>
+        </div>
+        <div class="gantry" id="gantry"></div>
+        <p class="lights-note" id="lights-note">—</p>
+      </section>
+
+      <!-- Term window -->
+      <section class="panel term" aria-labelledby="tw-h">
+        <div class="panel-head">
+          <h2 id="tw-h" class="label">Term window · ± tracker</h2>
+          <span class="tag tag-strong" id="tw-status">—</span>
+        </div>
+        <div class="track-wrap">
+          <div class="track" id="track"></div>
+        </div>
+        <ul class="milestones" id="milestones"></ul>
+      </section>
+
+      <!-- Size -->
+      <section class="panel size" aria-labelledby="sz-h">
+        <div class="panel-head">
+          <h2 id="sz-h" class="label">This week MJP is about the size of</h2>
+          <span class="tag" id="sz-week">Wk —</span>
+        </div>
+        <div class="size-main">
+          <div class="size-emoji" id="sz-emoji" aria-hidden="true"></div>
+          <div>
+            <div class="size-name" id="sz-name">—</div>
+            <div class="size-stats">
+              <div><span class="label">Length</span><span class="mono" id="sz-len">—</span></div>
+              <div><span class="label">Weight</span><span class="mono" id="sz-wt">—</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="ruler" aria-hidden="true">
+          <div class="ruler-fill" id="ruler-fill"></div>
+          <div class="ruler-ticks" id="ruler-ticks"></div>
+        </div>
+        <div class="size-strip">
+          <div class="size-mini" id="sz-prev"></div>
+          <div class="size-mini" id="sz-next"></div>
+        </div>
+      </section>
+
+      <!-- Checklist -->
+      <section class="panel checklist" aria-labelledby="ck-h">
+        <div class="panel-head">
+          <h2 id="ck-h" class="label">Pit-stop checklist</h2>
+          <span class="tag" id="ck-count">0 / 0</span>
+        </div>
+        <div class="ck-bar" aria-hidden="true"><div id="ck-fill"></div></div>
+        <ol class="ck-list" id="ck-list"></ol>
+      </section>
+
+      <!-- Telemetry -->
+      <section class="panel telemetry" aria-labelledby="tm-h">
+        <div class="panel-head">
+          <h2 id="tm-h" class="label">Growth telemetry</h2>
+          <div class="live">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span class="mono" id="live-len">LEN —</span>
+            <span class="mono" id="live-wt">WT —</span>
+          </div>
+        </div>
+        <div class="chart" id="chart">
+          <div class="chart-tip" id="chart-tip" hidden></div>
+        </div>
+        <p class="chart-foot">Average sizes by week. Until week 20 length is measured crown to rump; from week 20 it's head to heel, so the line jumps there. Solid line is done, dashed is still to come. Every baby grows at their own pace.</p>
+        <details class="table-view">
+          <summary>Week-by-week table</summary>
+          <div class="table-scroll">
+            <table id="size-table">
+              <thead><tr><th>Week</th><th>Size of a…</th><th>Length</th><th>Weight</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
+    </main>
+
+    <footer class="foot">
+      <div class="checker-strip" aria-hidden="true"></div>
+      <p class="mono">MJP Tracker · Due Jan 29, 2027</p>
+    </footer>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
