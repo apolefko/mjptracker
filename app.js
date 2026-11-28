@@ -4,7 +4,7 @@
 (function () {
   'use strict';
 
-  var KEY = '76deebd570066f10097118b232a398de160b703bcc1ab0e44bd44a8bb79b1245';
+  var KEY = 'c13e7fab3dc66f9813e56218d0d09cb2c836b217138b9c6ef53f5ee2e080dc6d';
   var DAY = 864e5;
   var TZ = 'America/New_York';
   var D = window.MJP;
@@ -33,10 +33,43 @@
   });
 
   /* ---------------- gate ---------------- */
+  // Plain-JS SHA-256 so the gate works on any page (crypto.subtle is https-only).
   function sha256(str) {
-    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)).then(function (buf) {
-      return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
-    });
+    var ascii = unescape(encodeURIComponent(str));
+    function rr(v, a) { return (v >>> a) | (v << (32 - a)); }
+    var maxWord = Math.pow(2, 32), result = '', words = [], bitLen = ascii.length * 8;
+    var hash = [], k = [], n = 0, comp = {}, i, j;
+    for (var c = 2; n < 64; c++) {
+      if (!comp[c]) {
+        for (i = 0; i < 313; i += c) comp[i] = c;
+        hash[n] = (Math.pow(c, 0.5) * maxWord) | 0;
+        k[n++] = (Math.pow(c, 1 / 3) * maxWord) | 0;
+      }
+    }
+    hash = hash.slice(0, 8);
+    ascii += '\x80';
+    while (ascii.length % 64 - 56) ascii += '\x00';
+    for (i = 0; i < ascii.length; i++) words[i >> 2] |= ascii.charCodeAt(i) << ((3 - i) % 4) * 8;
+    words[words.length] = (bitLen / maxWord) | 0;
+    words[words.length] = bitLen;
+    for (j = 0; j < words.length;) {
+      var w = words.slice(j, j += 16), old = hash;
+      hash = hash.slice(0, 8);
+      for (i = 0; i < 64; i++) {
+        var w15 = w[i - 15], w2 = w[i - 2], a = hash[0], e = hash[4];
+        var t1 = hash[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & hash[5]) ^ (~e & hash[6])) + k[i] +
+          (w[i] = i < 16 ? w[i] : (w[i - 16] + (rr(w15, 7) ^ rr(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rr(w2, 17) ^ rr(w2, 19) ^ (w2 >>> 10))) | 0);
+        var t2 = (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+        hash = [(t1 + t2) | 0].concat(hash);
+        hash[4] = (hash[4] + t1) | 0;
+      }
+      for (i = 0; i < 8; i++) hash[i] = (hash[i] + old[i]) | 0;
+    }
+    for (i = 0; i < 8; i++) for (j = 3; j + 1; j--) {
+      var b = (hash[i] >> (j * 8)) & 255;
+      result += (b < 16 ? '0' : '') + b.toString(16);
+    }
+    return result;
   }
   var started = false;
   function unlock() {
@@ -46,18 +79,25 @@
   $('gate-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var pw = $('gate-pw').value.trim().toLowerCase();
-    sha256(pw).then(function (h) {
-      if (h === KEY) {
-        try { localStorage.setItem('mjp-key', KEY); } catch (err) {}
-        unlock();
-      } else {
-        var card = $('gate-form');
-        $('gate-err').hidden = false;
-        card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
-        $('gate-pw').select();
-      }
-    });
+    if (sha256(pw) === KEY) {
+      try { localStorage.setItem('mjp-key', KEY); } catch (err) {}
+      $('gate-err').hidden = true;
+      unlock();
+    } else {
+      var card = $('gate-form');
+      $('gate-err').hidden = false;
+      card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+      $('gate-pw').select();
+    }
   });
+  $('gate-show').addEventListener('click', function () {
+    var inp = $('gate-pw'), showing = inp.type === 'text';
+    inp.type = showing ? 'password' : 'text';
+    this.setAttribute('aria-pressed', String(!showing));
+    this.textContent = showing ? 'Show' : 'Hide';
+    inp.focus();
+  });
+  window.MJP_SHA256 = sha256; // exposed for testing
 
   /* ---------------- helpers ---------------- */
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -89,6 +129,10 @@
     if (r === 16) { lb++; r = 0; }
     return lb + ' lb ' + r + ' oz · ' + (g / 1000).toFixed(2) + ' kg';
   }
+  // MJP's own weight track: average × (1 + z·SD) from the 20-week scan percentile.
+  var SCAN = D.scan, MJP_K = 1 + SCAN.z * SCAN.sd;
+  function mjpOz(wk) { return wk >= SCAN.wk ? D.hadlockGrams(wk) * MJP_K / 28.3495 : null; }
+  function fmtLb(oz) { return (oz / 16).toFixed(2) + ' lb'; }
   function interp(key, wkFrac) {
     var w = Math.max(4, Math.min(42, wkFrac));
     var a = sizeFor(Math.floor(w)), b = sizeFor(Math.ceil(w));
@@ -188,6 +232,53 @@
     }).join('');
   }
 
+  /* ---------------- full timeline ("how far we've come") ---------------- */
+  function renderTimeline(ga) {
+    var TOTAL = 42, wk = ga / 7;
+    var p = function (w) { return (Math.min(TOTAL, Math.max(0, w)) / TOTAL * 100).toFixed(3) + '%'; };
+    var cells = '';
+    for (var w = 0; w < TOTAL; w++) {
+      var cls = w + 1 <= Math.floor(wk) ? 'lap done' : (w < wk ? 'lap cur' : 'lap');
+      if (w >= 37) cls += ' tw';
+      cells += '<span class="' + cls + '" title="Week ' + (w + 1) + '"></span>';
+    }
+    var marks = [
+      { w: 0,  t: 'Start', d: fmtDate(LMP, { year: 'numeric' }) },
+      { w: 13, t: 'T1 done' },
+      { w: 20, t: '20w scan · 67th pct' },
+      { w: 27, t: 'T2 done' },
+      { w: 37, t: 'Early term' },
+      { w: 40, t: 'Due', due: true }
+    ];
+    var mk = marks.map(function (m) {
+      return '<span class="tl-mark' + (m.due ? ' due' : '') + (ga >= m.w * 7 ? ' past' : '') + '" style="left:' + p(m.w) + '">' +
+        '<b>' + m.t + '</b><em>' + (m.d || fmtDate(dateAt(m.w))) + '</em></span>';
+    }).join('');
+    var pctDone = Math.min(100, ga / 280 * 100);
+    $('tl-body').innerHTML =
+      '<div class="tl-stats">' +
+        '<div><span class="label">Covered</span><span class="mono tl-big">' + pctDone.toFixed(1) + '%</span></div>' +
+        '<div><span class="label">Days down</span><span class="mono tl-big">' + ga + '</span></div>' +
+        '<div><span class="label">Weeks down</span><span class="mono tl-big">' + Math.floor(ga / 7) + '</span></div>' +
+        '<div><span class="label">To go</span><span class="mono tl-big">' + Math.max(0, 280 - ga) + 'd</span></div>' +
+      '</div>' +
+      '<div class="tl-track">' +
+        '<div class="tl-sector s1" style="left:0;width:' + p(13) + '"><span>Sector 1</span></div>' +
+        '<div class="tl-sector s2" style="left:' + p(13) + ';width:calc(' + p(27) + ' - ' + p(13) + ')"><span>Sector 2</span></div>' +
+        '<div class="tl-sector s3" style="left:' + p(27) + ';right:0"><span>Sector 3</span></div>' +
+        '<div class="tl-laps">' + cells + '</div>' +
+        '<span class="tl-now" style="left:' + p(wk) + '"><i>NOW · ' + gaStr(ga) + '</i></span>' +
+        '<div class="tl-marks">' + mk + '</div>' +
+      '</div>' +
+      '<p class="tl-foot">Each block is one week (one lap). Blue laps are done; the checkered laps are the term window.</p>';
+  }
+  $('tl-toggle').addEventListener('click', function () {
+    var open = this.getAttribute('aria-expanded') === 'true';
+    this.setAttribute('aria-expanded', String(!open));
+    this.querySelector('span').textContent = open ? 'Show the whole timeline' : 'Hide the whole timeline';
+    $('timeline').hidden = open;
+  });
+
   /* ---------------- size ---------------- */
   function emojiOrGlyph(el, s) {
     if (s.emoji) { el.textContent = s.emoji; el.classList.remove('mono-glyph'); }
@@ -197,7 +288,12 @@
     var wk = Math.max(4, Math.min(42, Math.floor(ga / 7)));
     var s = sizeFor(wk);
     $('sz-week').textContent = 'Wk ' + wk;
+    $('sz-h').textContent = 'This week MJP is about as ' + (s.by === 'heavy' ? 'heavy' : 'long') + ' as a';
     $('sz-name').textContent = s.name;
+    $('sz-ref').textContent = (s.by === 'heavy' ? 'Matched by weight' : 'Matched by length') + ' · ' + s.name.toLowerCase() + ' ≈ ' + s.ref;
+    var est = mjpOz(wk);
+    $('sz-mjp-wrap').hidden = est == null;
+    if (est != null) $('sz-mjp').textContent = fmtWt(est);
     emojiOrGlyph($('sz-emoji'), s);
     $('sz-len').textContent = fmtLen(s.len);
     $('sz-wt').textContent = fmtWt(s.oz);
@@ -217,13 +313,16 @@
       el.innerHTML = '<span class="label">' + label + ' · wk ' + w + '</span>' +
         '<div class="mini-name">' + (x.emoji ? x.emoji + ' ' : '') + x.name + '</div>' +
         '<div class="mono">' + fmtLen(x.len).split(' · ')[0] + ' · ' + fmtWt(x.oz).split(' · ')[0] + '</div>';
+      el.style.visibility = '';
     }
     mini($('sz-prev'), 'Last week', wk - 1);
     mini($('sz-next'), 'Next week', wk + 1);
 
     $('size-table').querySelector('tbody').innerHTML = D.sizes.map(function (x) {
+      var e = mjpOz(x.wk);
       return '<tr' + (x.wk === wk ? ' class="cur"' : '') + '><td>' + x.wk + '</td><td>' +
-        (x.emoji ? x.emoji + ' ' : '') + x.name + '</td><td>' + fmtLen(x.len) + '</td><td>' + fmtWt(x.oz) + '</td></tr>';
+        (x.emoji ? x.emoji + ' ' : '') + x.name + ' <span class="by">(' + (x.by === 'heavy' ? 'weight' : 'length') + ')</span></td><td>' +
+        fmtLen(x.len) + '</td><td>' + fmtWt(x.oz) + '</td><td>' + (e ? fmtWt(e) : '—') + '</td></tr>';
     }).join('');
   }
 
@@ -263,7 +362,7 @@
 
     var panes = [
       { key: 'len', title: 'LENGTH · IN', max: 22, ticks: [0, 5, 10, 15, 20], top: m.t, val: function (s) { return s.len; } },
-      { key: 'wt', title: 'WEIGHT · LB', max: 9, ticks: [0, 2, 4, 6, 8], top: m.t + paneH + gap, val: function (s) { return s.oz / 16; } }
+      { key: 'wt', title: 'WEIGHT · LB', max: 10, ticks: [0, 2, 4, 6, 8, 10], top: m.t + paneH + gap, val: function (s) { return s.oz / 16; } }
     ];
 
     var svg = document.createElementNS(NS, 'svg');
@@ -316,6 +415,26 @@
         }
         if (fut.length > 1) el('path', { 'class': 'line-future', d: path(fut) });
       });
+
+      if (p.key === 'wt') {
+        // MJP's 67th-percentile track from the 20-week scan onward
+        var pts = [];
+        for (var w = SCAN.wk; w <= X1; w++) pts.push([w, mjpOz(w) / 16]);
+        var mpath = pts.map(function (q, i) { return (i ? 'L' : 'M') + x(q[0]).toFixed(1) + ' ' + y(q[1]).toFixed(1); }).join('');
+        el('path', { 'class': 'line-mjp', d: mpath });
+        var sx = x(SCAN.wk), sy = y(mjpOz(SCAN.wk) / 16);
+        el('rect', { 'class': 'scan-mk', x: sx - 4.5, y: sy - 4.5, width: 9, height: 9, transform: 'rotate(45 ' + sx + ' ' + sy + ')' });
+        el('text', { 'class': 'scan-t', x: sx, y: sy - 10, 'text-anchor': 'middle' }, '20w scan · 67th');
+        var last = pts[pts.length - 1];
+        // legend (top-right of the weight pane)
+        var lx = m.l + (compact ? 8 : 100), ly = p.top + (compact ? 28 : 9);
+        el('line', { 'class': 'line-past', x1: lx, x2: lx + 18, y1: ly, y2: ly });
+        el('text', { x: lx + 23, y: ly + 3 }, 'Average (50th)');
+        var lx2 = compact ? lx : lx + 118, ly2 = compact ? ly + 14 : ly;
+        el('line', { 'class': 'line-mjp', x1: lx2, x2: lx2 + 18, y1: ly2, y2: ly2 });
+        el('text', { x: lx2 + 23, y: ly2 + 3 }, 'MJP · 67th');
+        void last;
+      }
     });
 
     // x axis
@@ -354,10 +473,12 @@
       cross.innerHTML =
         '<line class="cross-l" x1="' + cx + '" x2="' + cx + '" y1="' + (m.t - 4) + '" y2="' + xb + '"/>' +
         '<circle class="cross-dot" cx="' + cx + '" cy="' + panes[0].y(s.len) + '" r="4"/>' +
-        '<circle class="cross-dot" cx="' + cx + '" cy="' + panes[1].y(s.oz / 16) + '" r="4"/>';
+        '<circle class="cross-dot" cx="' + cx + '" cy="' + panes[1].y(s.oz / 16) + '" r="4"/>' +
+        (mjpOz(wk) ? '<circle class="cross-dot mjp" cx="' + cx + '" cy="' + panes[1].y(mjpOz(wk) / 16) + '" r="4"/>' : '');
       tip.innerHTML = '<b>Week ' + wk + ' · ' + s.name + '</b>' +
         '<div class="row"><span>Length</span><span>' + fmtLen(s.len).split(' · ')[0] + '</span></div>' +
-        '<div class="row"><span>Weight</span><span>' + fmtWt(s.oz).split(' · ')[0] + '</span></div>';
+        '<div class="row"><span>Weight (avg)</span><span>' + fmtWt(s.oz).split(' · ')[0] + '</span></div>' +
+        (mjpOz(wk) ? '<div class="row"><span>MJP · 67th</span><span>' + fmtWt(mjpOz(wk)).split(' · ')[0] + '</span></div>' : '');
       tip.hidden = false;
       var left = cx / scale + 14;
       if (left + tip.offsetWidth > r.width) left = cx / scale - tip.offsetWidth - 14;
@@ -378,6 +499,7 @@
     frac = Math.max(4, Math.min(42, frac));
     $('live-len').textContent = 'LEN ' + interp('len', frac).toFixed(2) + ' in';
     $('live-wt').textContent = 'WT ' + (interp('oz', frac) / 16).toFixed(2) + ' lb';
+    $('live-mjp').textContent = frac >= SCAN.wk ? 'MJP ' + (interp('oz', frac) * MJP_K / 16).toFixed(2) + ' lb' : '';
     return frac;
   }
 
@@ -391,6 +513,7 @@
     lastGa = ga;
     renderLights(ga);
     renderTrack(ga);
+    renderTimeline(ga);
     renderSize(ga);
     renderChart(nowWk);
   }

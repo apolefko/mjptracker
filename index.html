@@ -19,7 +19,7 @@
       try {
         var t = localStorage.getItem('mjp-theme');
         if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
-        if (localStorage.getItem('mjp-key') === '76deebd570066f10097118b232a398de160b703bcc1ab0e44bd44a8bb79b1245') d.classList.add('unlocked');
+        if (localStorage.getItem('mjp-key') === 'c13e7fab3dc66f9813e56218d0d09cb2c836b217138b9c6ef53f5ee2e080dc6d') d.classList.add('unlocked');
       } catch (e) {}
     })();
   </script>
@@ -35,7 +35,10 @@
       <h1 class="brand-word">MJP Tracker</h1>
       <label for="gate-pw" class="label">Password</label>
       <div class="gate-row">
-        <input id="gate-pw" type="password" autocomplete="current-password" required>
+        <div class="pw-wrap">
+          <input id="gate-pw" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+          <button type="button" class="pw-show" id="gate-show" aria-pressed="false" aria-controls="gate-pw">Show</button>
+        </div>
         <button type="submit" class="btn">Enter</button>
       </div>
       <p class="gate-err" id="gate-err" role="alert" hidden>Wrong password. Try again.</p>
@@ -101,6 +104,13 @@
           <div class="track" id="track"></div>
         </div>
         <ul class="milestones" id="milestones"></ul>
+        <button type="button" class="tl-toggle" id="tl-toggle" aria-expanded="false" aria-controls="timeline">
+          <span>Show the whole timeline</span>
+        </button>
+        <div class="timeline" id="timeline" hidden>
+          <h3 class="label tl-title">How far we've come</h3>
+          <div id="tl-body"></div>
+        </div>
       </section>
 
       <!-- Size -->
@@ -113,9 +123,11 @@
           <div class="size-emoji" id="sz-emoji" aria-hidden="true"></div>
           <div>
             <div class="size-name" id="sz-name">—</div>
+            <div class="size-ref" id="sz-ref"></div>
             <div class="size-stats">
-              <div><span class="label">Length</span><span class="mono" id="sz-len">—</span></div>
-              <div><span class="label">Weight</span><span class="mono" id="sz-wt">—</span></div>
+              <div><span class="label">Avg length</span><span class="mono" id="sz-len">—</span></div>
+              <div><span class="label">Avg weight</span><span class="mono" id="sz-wt">—</span></div>
+              <div id="sz-mjp-wrap" class="mjp-stat"><span class="label">MJP est · 67th</span><span class="mono" id="sz-mjp">—</span></div>
             </div>
           </div>
         </div>
@@ -147,17 +159,18 @@
             <span class="live-dot" aria-hidden="true"></span>
             <span class="mono" id="live-len">LEN —</span>
             <span class="mono" id="live-wt">WT —</span>
+            <span class="mono live-mjp" id="live-mjp"></span>
           </div>
         </div>
         <div class="chart" id="chart">
           <div class="chart-tip" id="chart-tip" hidden></div>
         </div>
-        <p class="chart-foot">Average sizes by week. Until week 20 length is measured crown to rump; from week 20 it's head to heel, so the line jumps there. Solid line is done, dashed is still to come. Every baby grows at their own pace.</p>
+        <p class="chart-foot">Blue line: average size (solid is done, dashed is still to come). Orange line: MJP's projected weight if he stays at the 67th percentile from his 20-week scan. That's an estimate, and babies often drift between percentiles. Weight from week 20 uses the Hadlock ultrasound standard; earlier weeks and length use standard week-by-week averages. Length is crown to rump until week 20 and head to heel after, so the line jumps there.</p>
         <details class="table-view">
           <summary>Week-by-week table</summary>
           <div class="table-scroll">
             <table id="size-table">
-              <thead><tr><th>Week</th><th>Size of a…</th><th>Length</th><th>Weight</th></tr></thead>
+              <thead><tr><th>Week</th><th>About as big as</th><th>Avg length</th><th>Avg weight</th><th>MJP · 67th</th></tr></thead>
               <tbody></tbody>
             </table>
           </div>
