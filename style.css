@@ -811,3 +811,49 @@ td .by { color: var(--muted); font-size: .75rem; }
   .tl-mark:nth-child(2), .tl-mark:nth-child(4), .tl-mark:nth-child(5) { display: none; }
   .tl-laps { gap: 1px; }
 }
+
+
+/* ---------- v3: week scrubber ---------- */
+.scrub {
+  margin: -2px 0 16px;
+  padding: 10px 12px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel-2);
+}
+.scrub-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.scrub-out { font-weight: 600; color: var(--accent); font-size: .85rem; }
+.scrub-when { font-size: .75rem; color: var(--muted); flex-basis: 100%; order: 5; }
+.scrub-today { margin-left: auto; }
+.scrub-today {
+  border: 1px solid var(--accent); background: var(--accent-fill); color: var(--accent);
+  border-radius: 3px; padding: 3px 9px; cursor: pointer;
+  font-family: var(--f-head); font-weight: 600; font-size: .72rem; letter-spacing: .1em; text-transform: uppercase;
+}
+.scrub-today[hidden] { display: none; }
+.scrub input[type=range] {
+  width: 100%; margin: 8px 0 2px; accent-color: var(--accent); cursor: pointer; height: 22px;
+}
+.scrub-scale { position: relative; height: 14px; }
+.scrub-scale span { position: absolute; transform: translateX(-50%); font-family: var(--f-mono); font-size: .62rem; color: var(--muted); }
+.scrub-scale span:nth-child(1) { left: 0; transform: none; }
+.scrub-scale span:nth-child(2) { left: calc((13 - 4) / 38 * 100%); }
+.scrub-scale span:nth-child(3) { left: calc((20 - 4) / 38 * 100%); }
+.scrub-scale span:nth-child(4) { left: calc((27 - 4) / 38 * 100%); }
+.scrub-scale span:nth-child(5) { left: calc((37 - 4) / 38 * 100%); }
+.scrub-scale span:nth-child(6) { right: 0; transform: none; }
+.size.scrubbing .size-emoji { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-fill); }
+.lap.sel { outline: 2px solid var(--ink); outline-offset: 1px; position: relative; z-index: 1; }
+
+/* ---------- v3: lights-out sequence ---------- */
+.gantry { cursor: pointer; transition: box-shadow .2s; }
+.gantry:hover { box-shadow: 0 0 0 2px var(--accent-fill); }
+.gantry:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.gantry.seq .lamp-col .lamp.r { transition: background .08s, box-shadow .08s; }
+.gantry.go { animation: go-flash .9s ease-out; }
+@keyframes go-flash {
+  0%   { box-shadow: 0 0 0 0 var(--accent); }
+  30%  { box-shadow: 0 0 0 6px var(--accent-fill); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.lights-hint { margin-top: 4px; font-size: .78rem; color: var(--muted); }

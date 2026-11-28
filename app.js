@@ -285,10 +285,19 @@
     else { el.textContent = s.name.charAt(0); el.classList.add('mono-glyph'); }
   }
   function renderSize(ga) {
-    var wk = Math.max(4, Math.min(42, Math.floor(ga / 7)));
+    var todayWk = Math.max(4, Math.min(42, Math.floor(ga / 7)));
+    var wk = scrubWk || todayWk;
     var s = sizeFor(wk);
+    var scrubbing = wk !== todayWk;
     $('sz-week').textContent = 'Wk ' + wk;
-    $('sz-h').textContent = 'This week MJP is about as ' + (s.by === 'heavy' ? 'heavy' : 'long') + ' as a';
+    $('sz-h').textContent = (scrubbing ? 'At week ' + wk + ' MJP is' : 'This week MJP is') + ' about as ' + (s.by === 'heavy' ? 'heavy' : 'long') + ' as a';
+    var off = wk * 7 - ga;
+    $('scrub-when').textContent = fmtDate(dateAt(wk), { weekday: 'short' }) + ' – ' + fmtDate(dateAt(wk + 1) - DAY) +
+      (scrubbing ? ' · ' + (off > 0 ? 'starts in ' + off + 'd' : 'started ' + Math.abs(off) + 'd ago') : ' · this week');
+    $('scrub').value = wk;
+    $('scrub-out').textContent = 'Wk ' + wk;
+    $('scrub-today').hidden = !scrubbing;
+    $('size-panel').classList.toggle('scrubbing', scrubbing);
     $('sz-name').textContent = s.name;
     $('sz-ref').textContent = (s.by === 'heavy' ? 'Matched by weight' : 'Matched by length') + ' · ' + s.name.toLowerCase() + ' ≈ ' + s.ref;
     var est = mjpOz(wk);
@@ -464,10 +473,13 @@
     var hit = svg.querySelector('#hit');
     function show(evt) {
       var r = svg.getBoundingClientRect();
-      var scale = W / r.width;
-      var px = (evt.clientX - r.left) * scale;
+      var px = (evt.clientX - r.left) * (W / r.width);
       var wk = Math.round(X0 + (px - m.l) / (W - m.l - m.r) * (X1 - X0));
-      wk = Math.max(X0, Math.min(X1, wk));
+      crossAt(Math.max(X0, Math.min(X1, wk)));
+    }
+    function crossAt(wk) {
+      var r = svg.getBoundingClientRect();
+      var scale = W / r.width;
       var s = sizeFor(wk), cx = x(wk);
       cross.style.display = '';
       cross.innerHTML =
@@ -485,11 +497,15 @@
       tip.style.left = Math.max(0, left) + 'px';
       tip.style.top = (m.t + 10) / scale + 'px';
     }
-    function hide() { cross.style.display = 'none'; tip.hidden = true; }
+    function hide() {
+      if (scrubWk) { crossAt(scrubWk); return; }
+      cross.style.display = 'none'; tip.hidden = true;
+    }
     hit.addEventListener('pointermove', show);
     hit.addEventListener('pointerdown', show);
     hit.addEventListener('pointerleave', hide);
-    chartState = { W: W };
+    chartState = { W: W, crossAt: crossAt, hide: hide };
+    if (scrubWk) crossAt(scrubWk);
   }
 
   function renderLive(now) {
@@ -503,6 +519,52 @@
     return frac;
   }
 
+  /* ---------------- week scrubber ---------------- */
+  var scrubWk = null;
+  function setScrub(wk) {
+    var todayWk = Math.max(4, Math.min(42, Math.floor(lastGa / 7)));
+    scrubWk = (wk == null || wk === todayWk) ? null : wk;
+    renderSize(lastGa);
+    if (chartState) { scrubWk ? chartState.crossAt(scrubWk) : chartState.hide(); }
+    var laps = document.querySelectorAll('.tl-laps .lap');
+    laps.forEach(function (l, i) { l.classList.toggle('sel', scrubWk != null && i === scrubWk - 1); });
+  }
+  $('scrub').addEventListener('input', function () { setScrub(parseInt(this.value, 10)); });
+  $('scrub-today').addEventListener('click', function () { setScrub(null); });
+
+  /* ---------------- lights-out start sequence (tap the gantry) ---------------- */
+  var seqRunning = false;
+  function runStart() {
+    if (seqRunning) return;
+    seqRunning = true;
+    var g = $('gantry'), note = $('lights-note');
+    var cols = g.querySelectorAll('.lamp-col');
+    cols.forEach(function (c) { c.classList.remove('on'); });
+    g.classList.add('seq');
+    note.innerHTML = '<b>Start sequence…</b>';
+    var i = 0;
+    setTimeout(function step() {
+      cols[i].classList.add('on');
+      i++;
+      if (i < cols.length) { setTimeout(step, 1000); return; }
+      // real F1 holds all five reds for a random 0.2–3 s before lights out
+      setTimeout(function () {
+        cols.forEach(function (c) { c.classList.remove('on'); });
+        g.classList.add('go');
+        note.innerHTML = '<b>Lights out and away we go!</b> 🏁 MJP’s race start: ' + fmtDate(DUE, { weekday: 'short', year: 'numeric' });
+        setTimeout(function () {
+          g.classList.remove('seq', 'go');
+          seqRunning = false;
+          renderLights(lastGa);
+        }, 4000);
+      }, 200 + Math.random() * 2800);
+    }, 700);
+  }
+  $('gantry').addEventListener('click', runStart);
+  $('gantry').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); runStart(); }
+  });
+
   /* ---------------- boot ---------------- */
   var lastGa = null, nowWk = 0;
   function daily() {
@@ -511,11 +573,12 @@
     nowWk = renderLive(now);
     if (ga === lastGa) return;
     lastGa = ga;
-    renderLights(ga);
+    if (!seqRunning) renderLights(ga);
     renderTrack(ga);
     renderTimeline(ga);
     renderSize(ga);
     renderChart(nowWk);
+    if (scrubWk) setScrub(scrubWk);
   }
   function start() {
     renderChecklist();

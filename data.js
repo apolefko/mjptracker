@@ -50,7 +50,7 @@
     { wk: 33, len: 17.20, by: 'heavy', name: 'Bag of flour',          emoji: '',   ref: '5 lb' },
     { wk: 34, len: 17.72, by: 'heavy', name: 'Honeydew melon',        emoji: '🍈', ref: '~4–7 lb' },
     { wk: 35, len: 18.19, by: 'heavy', name: 'Mini watermelon',       emoji: '🍉', ref: '~4–7 lb' },
-    { wk: 36, len: 18.66, by: 'heavy', name: 'Bowling ball (6 lb)',   emoji: '🎳', ref: '6 lb' },
+    { wk: 36, len: 18.66, by: 'heavy', name: 'Bowling ball',         emoji: '🎳', ref: '6 lb (youth ball)' },
     { wk: 37, len: 19.13, by: 'heavy', name: 'Pie pumpkin',           emoji: '🎃', ref: '~4–8 lb' },
     { wk: 38, len: 19.61, by: 'heavy', name: 'Seven-month-old kitten', emoji: '🐈', ref: '~7 lb' },
     { wk: 39, len: 19.96, by: 'heavy', name: '12″ cast-iron skillet', emoji: '🍳', ref: '~7.5–8 lb' },

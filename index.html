@@ -90,8 +90,9 @@
           <h2 id="lt-h" class="label">Start lights</h2>
           <span class="tag" id="lt-count">0 / 5</span>
         </div>
-        <div class="gantry" id="gantry"></div>
+        <div class="gantry" id="gantry" role="button" tabindex="0" aria-label="Run the F1 start sequence"></div>
         <p class="lights-note" id="lights-note">—</p>
+        <p class="lights-hint">Tap the lights for a race start</p>
       </section>
 
       <!-- Term window -->
@@ -114,10 +115,20 @@
       </section>
 
       <!-- Size -->
-      <section class="panel size" aria-labelledby="sz-h">
+      <section class="panel size" id="size-panel" aria-labelledby="sz-h">
         <div class="panel-head">
           <h2 id="sz-h" class="label">This week MJP is about the size of</h2>
           <span class="tag" id="sz-week">Wk —</span>
+        </div>
+        <div class="scrub">
+          <div class="scrub-row">
+            <label for="scrub" class="label">Scrub weeks</label>
+            <output class="mono scrub-out" id="scrub-out" for="scrub">Wk —</output>
+            <span class="scrub-when mono" id="scrub-when"></span>
+            <button type="button" class="scrub-today" id="scrub-today" hidden>Back to today</button>
+          </div>
+          <input type="range" id="scrub" min="4" max="42" step="1" value="31" aria-describedby="scrub-when">
+          <div class="scrub-scale" aria-hidden="true"><span>4w</span><span>13</span><span>20</span><span>27</span><span>37</span><span>42w</span></div>
         </div>
         <div class="size-main">
           <div class="size-emoji" id="sz-emoji" aria-hidden="true"></div>
