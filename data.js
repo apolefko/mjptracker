@@ -81,7 +81,7 @@
       { text: 'Assemble crib',            done: true },
       { text: 'Pick a pediatrician',      done: true },
       { text: 'Prepare go bag',           done: false },
-      { text: 'Install car seat',         done: false },
+      { text: 'Install car seat',         done: true },
       { text: 'Pre-register at hospital', done: false }
     ],
 
