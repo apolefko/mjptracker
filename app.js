@@ -12,23 +12,38 @@
   var LMP = DUE - 280 * DAY;
   var $ = function (id) { return document.getElementById(id); };
 
-  /* ---------------- theme ---------------- */
+  /* ---------------- window color (Materia UI themes) ---------------- */
+  var THEMES = ['blue', 'mako', 'crimson', 'amethyst', 'midnight', 'gold'];
   function applyTheme(t) {
+    if (THEMES.indexOf(t) < 0) t = 'blue';
     var root = document.documentElement;
-    if (t === 'light' || t === 'dark') root.setAttribute('data-theme', t);
-    else root.removeAttribute('data-theme');
+    if (t === 'blue') root.removeAttribute('data-mako-theme');
+    else root.setAttribute('data-mako-theme', t);
     document.querySelectorAll('[data-theme-set]').forEach(function (b) {
-      b.setAttribute('aria-checked', String(b.getAttribute('data-theme-set') === (t || 'auto')));
+      var on = b.getAttribute('data-theme-set') === t;
+      b.setAttribute('aria-checked', String(on));
+      b.tabIndex = on ? 0 : -1;
+      if (on) b.setAttribute('data-pressed', ''); else b.removeAttribute('data-pressed');
     });
+    return t;
   }
-  var savedTheme = 'auto';
-  try { savedTheme = localStorage.getItem('mjp-theme') || 'auto'; } catch (e) {}
+  function saveTheme(t) {
+    try { t === 'blue' ? localStorage.removeItem('mjp-window') : localStorage.setItem('mjp-window', t); } catch (e) {}
+  }
+  var savedTheme = 'blue';
+  try { savedTheme = localStorage.getItem('mjp-window') || 'blue'; localStorage.removeItem('mjp-theme'); } catch (e) {}
   applyTheme(savedTheme);
-  document.querySelectorAll('[data-theme-set]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      var t = b.getAttribute('data-theme-set');
-      applyTheme(t);
-      try { t === 'auto' ? localStorage.removeItem('mjp-theme') : localStorage.setItem('mjp-theme', t); } catch (e) {}
+  var themeBtns = Array.prototype.slice.call(document.querySelectorAll('[data-theme-set]'));
+  themeBtns.forEach(function (b, i) {
+    b.addEventListener('click', function () { saveTheme(applyTheme(b.getAttribute('data-theme-set'))); });
+    // radiogroup arrow-key navigation
+    b.addEventListener('keydown', function (e) {
+      var d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+      if (!d) return;
+      e.preventDefault();
+      var nb = themeBtns[(i + d + themeBtns.length) % themeBtns.length];
+      saveTheme(applyTheme(nb.getAttribute('data-theme-set')));
+      nb.focus();
     });
   });
 
@@ -204,7 +219,7 @@
       html += '<span class="tick" style="left:' + pct(w) + '">' + w + '</span>';
     });
     var cw = Math.max(T0, Math.min(T1, wk));
-    html += '<span class="car" style="left:' + pct(cw) + '" title="Today: ' + gaStr(ga) + '"></span>';
+    html += '<span class="car mako-materia-orb mako-materia-orb--magic" style="left:' + pct(cw) + '" title="Today: ' + gaStr(ga) + '"></span>';
     $('track').innerHTML = html;
 
     var status;
@@ -257,10 +272,10 @@
     var pctDone = Math.min(100, ga / 280 * 100);
     $('tl-body').innerHTML =
       '<div class="tl-stats">' +
-        '<div><span class="label">Covered</span><span class="mono tl-big">' + pctDone.toFixed(1) + '%</span></div>' +
-        '<div><span class="label">Days down</span><span class="mono tl-big">' + ga + '</span></div>' +
-        '<div><span class="label">Weeks down</span><span class="mono tl-big">' + Math.floor(ga / 7) + '</span></div>' +
-        '<div><span class="label">To go</span><span class="mono tl-big">' + Math.max(0, 280 - ga) + 'd</span></div>' +
+        '<div><span class="label mako-label">Covered</span><span class="mono tl-big">' + pctDone.toFixed(1) + '%</span></div>' +
+        '<div><span class="label mako-label">Days down</span><span class="mono tl-big">' + ga + '</span></div>' +
+        '<div><span class="label mako-label">Weeks down</span><span class="mono tl-big">' + Math.floor(ga / 7) + '</span></div>' +
+        '<div><span class="label mako-label">To go</span><span class="mono tl-big">' + Math.max(0, 280 - ga) + 'd</span></div>' +
       '</div>' +
       '<div class="tl-track">' +
         '<div class="tl-sector s1" style="left:0;width:' + p(13) + '"><span>Sector 1</span></div>' +
@@ -270,7 +285,7 @@
         '<span class="tl-now" style="left:' + p(wk) + '"><i>NOW · ' + gaStr(ga) + '</i></span>' +
         '<div class="tl-marks">' + mk + '</div>' +
       '</div>' +
-      '<p class="tl-foot">Each block is one week (one lap). Blue laps are done; the checkered laps are the term window.</p>';
+      '<p class="tl-foot">Each block is one week (one lap). Filled laps are done; the checkered laps are the term window.</p>';
   }
   $('tl-toggle').addEventListener('click', function () {
     var open = this.getAttribute('aria-expanded') === 'true';
@@ -319,7 +334,7 @@
     function mini(el, label, w) {
       if (w < 4 || w > 42) { el.style.visibility = 'hidden'; return; }
       var x = sizeFor(w);
-      el.innerHTML = '<span class="label">' + label + ' · wk ' + w + '</span>' +
+      el.innerHTML = '<span class="label mako-label">' + label + ' · wk ' + w + '</span>' +
         '<div class="mini-name">' + (x.emoji ? x.emoji + ' ' : '') + x.name + '</div>' +
         '<div class="mono">' + fmtLen(x.len).split(' · ')[0] + ' · ' + fmtWt(x.oz).split(' · ')[0] + '</div>';
       el.style.visibility = '';
@@ -338,14 +353,15 @@
   /* ---------------- checklist ---------------- */
   function renderChecklist() {
     var items = D.checklist, done = 0;
-    var check = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 12.5 10 18 20 6"/></svg>';
+    // Materia slot; a done item gets a socketed orb.
+    var orb = '<span class="mako-checkbox-indicator"></span>';
     $('ck-list').innerHTML = items.map(function (it, i) {
       if (it.done) done++;
       return '<li class="' + (it.done ? 'done' : '') + '">' +
         '<span class="ck-num">P' + pad(i + 1) + '</span>' +
-        '<span class="ck-box">' + (it.done ? check : '') + '</span>' +
+        '<span class="ck-box mako-checkbox" aria-hidden="true">' + (it.done ? orb : '') + '</span>' +
         '<span class="ck-text">' + it.text + '<span class="sr-only">' + (it.done ? ' (done)' : '') + '</span></span>' +
-        (it.note ? '<span class="ck-note">' + it.note + '</span>' : '') + '</li>';
+        (it.note ? '<span class="ck-note mako-badge mako-badge--cyan">' + it.note + '</span>' : '') + '</li>';
     }).join('');
     $('ck-count').textContent = done + ' / ' + items.length;
     $('ck-fill').style.width = (done / items.length * 100) + '%';
@@ -436,10 +452,10 @@
         el('text', { 'class': 'scan-t', x: sx, y: sy - 10, 'text-anchor': 'middle' }, '20w scan · 67th');
         var last = pts[pts.length - 1];
         // legend (top-right of the weight pane)
-        var lx = m.l + (compact ? 8 : 100), ly = p.top + (compact ? 28 : 9);
+        var lx = m.l + (compact ? 8 : 150), ly = p.top + (compact ? 30 : 8);
         el('line', { 'class': 'line-past', x1: lx, x2: lx + 18, y1: ly, y2: ly });
         el('text', { x: lx + 23, y: ly + 3 }, 'Average (50th)');
-        var lx2 = compact ? lx : lx + 118, ly2 = compact ? ly + 14 : ly;
+        var lx2 = compact ? lx : lx + 150, ly2 = compact ? ly + 18 : ly;
         el('line', { 'class': 'line-mjp', x1: lx2, x2: lx2 + 18, y1: ly2, y2: ly2 });
         el('text', { x: lx2 + 23, y: ly2 + 3 }, 'MJP · 67th');
         void last;

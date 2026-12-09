@@ -6,66 +6,71 @@
   <meta name="robots" content="noindex, nofollow, noarchive">
   <title>MJP Tracker</title>
   <meta name="description" content="MJP Tracker">
-  <meta name="theme-color" content="#eaf4fc" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0a1520" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#000000">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="preload" href="vendor/materia-ui/fonts/Reactor7.woff" as="font" type="font/woff" crossorigin>
   <script>
-    // Apply saved theme + unlock state before first paint (no flash).
+    // Apply saved window color + unlock state before first paint (no flash).
     (function () {
       var d = document.documentElement;
       try {
-        var t = localStorage.getItem('mjp-theme');
-        if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+        var t = localStorage.getItem('mjp-window');
+        if (/^(mako|crimson|amethyst|midnight|gold)$/.test(t)) d.setAttribute('data-mako-theme', t);
         if (localStorage.getItem('mjp-key') === 'c13e7fab3dc66f9813e56218d0d09cb2c836b217138b9c6ef53f5ee2e080dc6d') d.classList.add('unlocked');
       } catch (e) {}
     })();
   </script>
+  <!-- Materia UI (materia-ui.com) · @bruceblay/materia-ui-css v0.1.3, vendored -->
+  <link rel="stylesheet" href="vendor/materia-ui/mako.min.css">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="mako-root">
 
   <!-- ===== Password gate ===== -->
   <div class="gate" id="gate">
-    <form class="gate-card" id="gate-form" autocomplete="off">
+    <form class="gate-card mako-window" id="gate-form" autocomplete="off">
       <div class="checker-strip" aria-hidden="true"></div>
       <div class="gate-lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       <h1 class="brand-word">MJP Tracker</h1>
-      <label for="gate-pw" class="label">Password</label>
+      <label for="gate-pw" class="mako-label">Password</label>
       <div class="gate-row">
         <div class="pw-wrap">
-          <input id="gate-pw" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
-          <button type="button" class="pw-show" id="gate-show" aria-pressed="false" aria-controls="gate-pw">Show</button>
+          <input id="gate-pw" class="mako-input" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+          <button type="button" class="pw-show mako-button mako-button--ghost" id="gate-show" aria-pressed="false" aria-controls="gate-pw">Show</button>
         </div>
-        <button type="submit" class="btn">Enter</button>
+        <button type="submit" class="mako-button">Enter</button>
       </div>
-      <p class="gate-err" id="gate-err" role="alert" hidden>Wrong password. Try again.</p>
+      <p class="gate-err mako-red" id="gate-err" role="alert" hidden>Wrong password. Try again.</p>
     </form>
   </div>
 
   <!-- ===== Dashboard ===== -->
   <div class="app" id="app">
     <header class="topbar">
-      <div class="brand">
+      <div class="brand mako-window mako-window--compact">
         <span class="flag" aria-hidden="true"></span>
         <span class="brand-word">MJP Tracker</span>
       </div>
-      <div class="theme-switch" role="radiogroup" aria-label="Color theme">
-        <button type="button" role="radio" data-theme-set="auto" aria-checked="true">Auto</button>
-        <button type="button" role="radio" data-theme-set="light" aria-checked="false">Light</button>
-        <button type="button" role="radio" data-theme-set="dark" aria-checked="false">Dark</button>
+      <div class="theme-switch mako-window mako-window--compact">
+        <span class="mako-label" id="ts-l">Window</span>
+        <div class="mako-toggle-group" role="radiogroup" aria-labelledby="ts-l">
+          <button type="button" class="mako-toggle" role="radio" data-theme-set="blue" aria-checked="true" title="Classic blue"><i class="sw" aria-hidden="true"></i><span class="sr-only">Classic blue</span></button>
+          <button type="button" class="mako-toggle" role="radio" data-theme-set="mako" aria-checked="false" title="Mako green"><i class="sw" aria-hidden="true"></i><span class="sr-only">Mako green</span></button>
+          <button type="button" class="mako-toggle" role="radio" data-theme-set="crimson" aria-checked="false" title="Crimson"><i class="sw" aria-hidden="true"></i><span class="sr-only">Crimson</span></button>
+          <button type="button" class="mako-toggle" role="radio" data-theme-set="amethyst" aria-checked="false" title="Amethyst"><i class="sw" aria-hidden="true"></i><span class="sr-only">Amethyst</span></button>
+          <button type="button" class="mako-toggle" role="radio" data-theme-set="midnight" aria-checked="false" title="Midnight"><i class="sw" aria-hidden="true"></i><span class="sr-only">Midnight</span></button>
+          <button type="button" class="mako-toggle" role="radio" data-theme-set="gold" aria-checked="false" title="Gold"><i class="sw" aria-hidden="true"></i><span class="sr-only">Gold</span></button>
+        </div>
       </div>
     </header>
 
     <main class="grid">
 
       <!-- Countdown -->
-      <section class="panel countdown" aria-labelledby="cd-h">
+      <section class="panel mako-window countdown" aria-labelledby="cd-h">
         <div class="panel-head">
-          <h2 id="cd-h" class="label">Countdown to due date</h2>
-          <span class="tag" id="cd-delta">Δ −0d</span>
+          <h2 id="cd-h" class="label mako-label">Countdown to due date</h2>
+          <span class="tag mako-badge" id="cd-delta">Δ −0d</span>
         </div>
         <div class="clock" id="clock" aria-live="off">
           <div class="unit"><span class="num" id="cd-d">00</span><span class="u">Days</span></div>
@@ -74,21 +79,21 @@
           <div class="unit"><span class="num" id="cd-s">00</span><span class="u">Sec</span></div>
         </div>
         <div class="readouts">
-          <div><span class="label">Due</span><span class="mono" id="due-str">Fri · Jan 29, 2027</span></div>
-          <div><span class="label">Gestation</span><span class="mono" id="ga-str">—</span></div>
-          <div><span class="label">Day</span><span class="mono" id="day-str">—</span></div>
+          <div><span class="label mako-label">Due</span><span class="mono" id="due-str">Fri · Jan 29, 2027</span></div>
+          <div><span class="label mako-label">Gestation</span><span class="mono" id="ga-str">—</span></div>
+          <div><span class="label mako-label">Day</span><span class="mono" id="day-str">—</span></div>
         </div>
-        <div class="race-progress" aria-hidden="true">
-          <div class="race-fill" id="race-fill"></div>
+        <div class="race-progress mako-gauge-track--boxed" aria-hidden="true">
+          <div class="race-fill mako-gauge-fill--hp" id="race-fill"></div>
           <span class="race-flag"></span>
         </div>
       </section>
 
       <!-- Start lights -->
-      <section class="panel lights-panel" aria-labelledby="lt-h">
+      <section class="panel mako-window lights-panel" aria-labelledby="lt-h">
         <div class="panel-head">
-          <h2 id="lt-h" class="label">Start lights</h2>
-          <span class="tag" id="lt-count">0 / 5</span>
+          <h2 id="lt-h" class="label mako-label">Start lights</h2>
+          <span class="tag mako-badge" id="lt-count">0 / 5</span>
         </div>
         <div class="gantry" id="gantry" role="button" tabindex="0" aria-label="Run the F1 start sequence"></div>
         <p class="lights-note" id="lights-note">—</p>
@@ -96,38 +101,38 @@
       </section>
 
       <!-- Term window -->
-      <section class="panel term" aria-labelledby="tw-h">
+      <section class="panel mako-window term" aria-labelledby="tw-h">
         <div class="panel-head">
-          <h2 id="tw-h" class="label">Term window · ± tracker</h2>
-          <span class="tag tag-strong" id="tw-status">—</span>
+          <h2 id="tw-h" class="label mako-label">Term window · ± tracker</h2>
+          <span class="tag mako-badge mako-badge--yellow" id="tw-status">—</span>
         </div>
         <div class="track-wrap">
           <div class="track" id="track"></div>
         </div>
         <ul class="milestones" id="milestones"></ul>
-        <button type="button" class="tl-toggle" id="tl-toggle" aria-expanded="false" aria-controls="timeline">
+        <button type="button" class="tl-toggle mako-button mako-button--sm" id="tl-toggle" aria-expanded="false" aria-controls="timeline">
           <span>Show the whole timeline</span>
         </button>
         <div class="timeline" id="timeline" hidden>
-          <h3 class="label tl-title">How far we've come</h3>
+          <h3 class="label mako-label tl-title">How far we've come</h3>
           <div id="tl-body"></div>
         </div>
       </section>
 
       <!-- Size -->
-      <section class="panel size" id="size-panel" aria-labelledby="sz-h">
+      <section class="panel mako-window size" id="size-panel" aria-labelledby="sz-h">
         <div class="panel-head">
-          <h2 id="sz-h" class="label">This week MJP is about the size of</h2>
-          <span class="tag" id="sz-week">Wk —</span>
+          <h2 id="sz-h" class="label mako-label">This week MJP is about the size of</h2>
+          <span class="tag mako-badge" id="sz-week">Wk —</span>
         </div>
         <div class="scrub">
           <div class="scrub-row">
-            <label for="scrub" class="label">Scrub weeks</label>
+            <label for="scrub" class="label mako-label">Scrub weeks</label>
             <output class="mono scrub-out" id="scrub-out" for="scrub">Wk —</output>
             <span class="scrub-when mono" id="scrub-when"></span>
-            <button type="button" class="scrub-today" id="scrub-today" hidden>Back to today</button>
+            <button type="button" class="scrub-today mako-button mako-button--sm" id="scrub-today" hidden>Back to today</button>
           </div>
-          <input type="range" id="scrub" min="4" max="42" step="1" value="31" aria-describedby="scrub-when">
+          <input type="range" class="mako-range" id="scrub" min="4" max="42" step="1" value="31" aria-describedby="scrub-when">
           <div class="scrub-scale" aria-hidden="true"><span>4w</span><span>13</span><span>20</span><span>27</span><span>37</span><span>42w</span></div>
         </div>
         <div class="size-main">
@@ -136,14 +141,14 @@
             <div class="size-name" id="sz-name">—</div>
             <div class="size-ref" id="sz-ref"></div>
             <div class="size-stats">
-              <div><span class="label">Avg length</span><span class="mono" id="sz-len">—</span></div>
-              <div><span class="label">Avg weight</span><span class="mono" id="sz-wt">—</span></div>
-              <div id="sz-mjp-wrap" class="mjp-stat"><span class="label">MJP est · 67th</span><span class="mono" id="sz-mjp">—</span></div>
+              <div><span class="label mako-label">Avg length</span><span class="mono" id="sz-len">—</span></div>
+              <div><span class="label mako-label">Avg weight</span><span class="mono" id="sz-wt">—</span></div>
+              <div id="sz-mjp-wrap" class="mjp-stat"><span class="label mako-label">MJP est · 67th</span><span class="mono" id="sz-mjp">—</span></div>
             </div>
           </div>
         </div>
-        <div class="ruler" aria-hidden="true">
-          <div class="ruler-fill" id="ruler-fill"></div>
+        <div class="ruler mako-gauge-track--boxed" aria-hidden="true">
+          <div class="ruler-fill mako-gauge-fill--exp" id="ruler-fill"></div>
           <div class="ruler-ticks" id="ruler-ticks"></div>
         </div>
         <div class="size-strip">
@@ -153,19 +158,19 @@
       </section>
 
       <!-- Checklist -->
-      <section class="panel checklist" aria-labelledby="ck-h">
+      <section class="panel mako-window checklist" aria-labelledby="ck-h">
         <div class="panel-head">
-          <h2 id="ck-h" class="label">Pit-stop checklist</h2>
-          <span class="tag" id="ck-count">0 / 0</span>
+          <h2 id="ck-h" class="label mako-label">Pit-stop checklist</h2>
+          <span class="tag mako-badge" id="ck-count">0 / 0</span>
         </div>
-        <div class="ck-bar" aria-hidden="true"><div id="ck-fill"></div></div>
-        <ol class="ck-list" id="ck-list"></ol>
+        <div class="ck-bar mako-gauge-track--boxed" aria-hidden="true"><div class="mako-gauge-fill--mp" id="ck-fill"></div></div>
+        <ol class="ck-list mako-list" id="ck-list"></ol>
       </section>
 
       <!-- Telemetry -->
-      <section class="panel telemetry" aria-labelledby="tm-h">
+      <section class="panel mako-window telemetry" aria-labelledby="tm-h">
         <div class="panel-head">
-          <h2 id="tm-h" class="label">Growth telemetry</h2>
+          <h2 id="tm-h" class="label mako-label">Growth telemetry</h2>
           <div class="live">
             <span class="live-dot" aria-hidden="true"></span>
             <span class="mono" id="live-len">LEN —</span>
@@ -174,13 +179,13 @@
           </div>
         </div>
         <div class="chart" id="chart">
-          <div class="chart-tip" id="chart-tip" hidden></div>
+          <div class="chart-tip mako-window mako-window--compact" id="chart-tip" hidden></div>
         </div>
-        <p class="chart-foot">Blue line: average size (solid is done, dashed is still to come). Orange line: MJP's projected weight if he stays at the 67th percentile from his 20-week scan. That's an estimate, and babies often drift between percentiles. Weight from week 20 uses the Hadlock ultrasound standard; earlier weeks and length use standard week-by-week averages. Length is crown to rump until week 20 and head to heel after, so the line jumps there.</p>
+        <p class="chart-foot">Blue line: average size (solid is done, dashed is still to come). Yellow line: MJP's projected weight if he stays at the 67th percentile from his 20-week scan. That's an estimate, and babies often drift between percentiles. Weight from week 20 uses the Hadlock ultrasound standard; earlier weeks and length use standard week-by-week averages. Length is crown to rump until week 20 and head to heel after, so the line jumps there.</p>
         <details class="table-view">
-          <summary>Week-by-week table</summary>
-          <div class="table-scroll">
-            <table id="size-table">
+          <summary><span class="mako-accordion-caret" aria-hidden="true">▶</span> Week-by-week table</summary>
+          <div class="table-scroll mako-scroll">
+            <table class="mako-table" id="size-table">
               <thead><tr><th>Week</th><th>About as big as</th><th>Avg length</th><th>Avg weight</th><th>MJP · 67th</th></tr></thead>
               <tbody></tbody>
             </table>
@@ -190,7 +195,7 @@
 
     </main>
 
-    <footer class="foot">
+    <footer class="foot mako-window mako-window--flush">
       <div class="checker-strip" aria-hidden="true"></div>
       <p class="mono">MJP Tracker · Due Jan 29, 2027</p>
     </footer>
