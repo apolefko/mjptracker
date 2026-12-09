@@ -122,15 +122,19 @@ html.unlocked .gate { display: none; }
 /* ---------- layout ---------- */
 .app { max-width: 1220px; margin: 0 auto; padding: 0 20px 36px; }
 
+/* Header: title and window picker split 50/50 on desktop.
+   Under 900px the title goes full width and the picker folds
+   into a small button with a dropdown (see the 900px block). */
 .topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
+  position: relative;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: var(--gap);
   padding: 20px 0 18px;
-  flex-wrap: wrap;
 }
-.brand { display: flex; align-items: center; gap: 14px; padding: 8px 18px 8px 12px; }
+.brand { display: flex; align-items: center; gap: 14px; padding: 8px 18px 8px 12px; min-width: 0; }
 .flag {
   width: 30px; height: 20px;
   background-color: #000;
@@ -140,10 +144,16 @@ html.unlocked .gate { display: none; }
   box-shadow: 0 0 0 1px var(--mako-border-outer), 2px 2px 0 #000;
 }
 
-.theme-switch { display: flex; align-items: center; gap: 24px; padding: 8px 14px; }
-.theme-switch .mako-toggle-group { gap: 12px; }
-.theme-switch .mako-toggle { padding: 2px 4px 2px 30px; }
-.theme-switch .mako-toggle::before { left: -8px; }
+.theme-switch { position: relative; min-width: 0; display: flex; }
+.theme-trigger { display: none; }
+.theme-panel { flex: 1; display: flex; align-items: center; gap: 24px; padding: 8px 14px 8px 18px; }
+.theme-panel .mako-toggle-group { flex: 1; justify-content: space-between; gap: 8px; }
+.theme-panel .mako-toggle { padding: 2px 4px 2px 30px; }
+.theme-panel .mako-toggle::before { left: -8px; }
+.sw-name { /* visible only in the dropdown */
+  position: absolute; width: 1px; height: 1px; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
 .sw {
   --a: #0000b0; --b: #000020;
   display: block;
@@ -160,6 +170,39 @@ html.unlocked .gate { display: none; }
 [data-theme-set="amethyst"] .sw { --a: #5c1c94; --b: #120424; }
 [data-theme-set="midnight"] .sw { --a: #242636; --b: #06070c; }
 [data-theme-set="gold"]     .sw { --a: #8a6410; --b: #1e1402; }
+.sw-cur { --a: var(--mako-win-tl); --b: var(--mako-win-br); opacity: 1; }
+
+@media (max-width: 900px) {
+  .topbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .theme-trigger {
+    display: inline-flex;
+    height: 100%;
+    padding: 6px 14px;
+    gap: 10px;
+  }
+  .theme-trigger::before { display: none; } /* no hand cursor here; it lives in the menu */
+  .theme-trigger .sw { width: 24px; height: 24px; }
+  .theme-trigger .caret { font-size: 14px; color: var(--cyan); transition: transform .15s var(--mako-ease); }
+  .theme-switch.open .theme-trigger .caret { transform: rotate(180deg); }
+  .theme-panel {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: calc(100% + 10px);
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 16px 14px 18px;
+    min-width: 250px;
+  }
+  .theme-switch.open .theme-panel { display: flex; }
+  .theme-panel .mako-toggle-group { flex-direction: column; align-items: stretch; gap: 4px; }
+  .theme-panel .mako-toggle { padding: 6px 8px 6px 40px; gap: 14px; justify-content: flex-start; font-size: var(--t-md); }
+  .theme-panel .mako-toggle::before { left: -4px; }
+  .theme-panel .mako-toggle:focus-visible { outline-offset: 0; }
+  .theme-panel .sw { opacity: 1; }
+  .sw-name { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; }
+}
 
 .grid {
   display: grid;
@@ -594,7 +637,6 @@ td .by { color: var(--muted); font-size: var(--t-xs); }
   .tl-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tl-mark:nth-child(2), .tl-mark:nth-child(4), .tl-mark:nth-child(5) { display: none; }
   .tl-laps { gap: 1px; }
-  .theme-switch > .mako-label { display: none; }
 }
 @media (max-width: 560px) {
   :root { --gap: 16px; }
@@ -606,8 +648,6 @@ td .by { color: var(--muted); font-size: var(--t-xs); }
   .size-emoji { width: 68px; height: 68px; font-size: 38px; }
   .size-strip { grid-template-columns: 1fr; }
   .brand-word { font-size: 34px; }
-  .theme-switch .mako-toggle { padding-left: 24px; }
-  .theme-switch .mako-toggle-group { gap: 2px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
