@@ -51,15 +51,22 @@
         <span class="flag" aria-hidden="true"></span>
         <span class="brand-word">MJP Tracker</span>
       </div>
-      <div class="theme-switch mako-window mako-window--compact">
+      <div class="theme-switch" id="theme-switch">
+        <!-- phones/tablets: small button that opens the picker as a menu -->
+        <button type="button" class="theme-trigger mako-button" id="theme-trigger" aria-haspopup="true" aria-expanded="false" aria-controls="theme-panel">
+          <i class="sw sw-cur" aria-hidden="true"></i><span class="caret" aria-hidden="true">▼</span>
+          <span class="sr-only">Window color: <span id="theme-cur">Classic blue</span></span>
+        </button>
+        <div class="theme-panel mako-window mako-window--compact" id="theme-panel">
         <span class="mako-label" id="ts-l">Window</span>
         <div class="mako-toggle-group" role="radiogroup" aria-labelledby="ts-l">
-          <button type="button" class="mako-toggle" role="radio" data-theme-set="blue" aria-checked="true" title="Classic blue"><i class="sw" aria-hidden="true"></i><span class="sr-only">Classic blue</span></button>
-          <button type="button" class="mako-toggle" role="radio" data-theme-set="mako" aria-checked="false" title="Mako green"><i class="sw" aria-hidden="true"></i><span class="sr-only">Mako green</span></button>
-          <button type="button" class="mako-toggle" role="radio" data-theme-set="crimson" aria-checked="false" title="Crimson"><i class="sw" aria-hidden="true"></i><span class="sr-only">Crimson</span></button>
-          <button type="button" class="mako-toggle" role="radio" data-theme-set="amethyst" aria-checked="false" title="Amethyst"><i class="sw" aria-hidden="true"></i><span class="sr-only">Amethyst</span></button>
-          <button type="button" class="mako-toggle" role="radio" data-theme-set="midnight" aria-checked="false" title="Midnight"><i class="sw" aria-hidden="true"></i><span class="sr-only">Midnight</span></button>
-          <button type="button" class="mako-toggle" role="radio" data-theme-set="gold" aria-checked="false" title="Gold"><i class="sw" aria-hidden="true"></i><span class="sr-only">Gold</span></button>
+          <button type="button" class="mako-toggle" role="radio" data-theme-set="blue" aria-checked="true" title="Classic blue"><i class="sw" aria-hidden="true"></i><span class="sw-name">Classic blue</span></button>
+          <button type="button" class="mako-toggle" role="radio" data-theme-set="mako" aria-checked="false" title="Mako green"><i class="sw" aria-hidden="true"></i><span class="sw-name">Mako green</span></button>
+          <button type="button" class="mako-toggle" role="radio" data-theme-set="crimson" aria-checked="false" title="Crimson"><i class="sw" aria-hidden="true"></i><span class="sw-name">Crimson</span></button>
+          <button type="button" class="mako-toggle" role="radio" data-theme-set="amethyst" aria-checked="false" title="Amethyst"><i class="sw" aria-hidden="true"></i><span class="sw-name">Amethyst</span></button>
+          <button type="button" class="mako-toggle" role="radio" data-theme-set="midnight" aria-checked="false" title="Midnight"><i class="sw" aria-hidden="true"></i><span class="sw-name">Midnight</span></button>
+          <button type="button" class="mako-toggle" role="radio" data-theme-set="gold" aria-checked="false" title="Gold"><i class="sw" aria-hidden="true"></i><span class="sw-name">Gold</span></button>
+        </div>
         </div>
       </div>
     </header>
