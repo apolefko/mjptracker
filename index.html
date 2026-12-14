@@ -23,6 +23,8 @@
   <!-- Materia UI (materia-ui.com) · @bruceblay/materia-ui-css v0.1.3, vendored -->
   <link rel="stylesheet" href="vendor/materia-ui/mako.min.css">
   <link rel="stylesheet" href="style.css">
+  <!-- three.js r187, vendored; car.js loads it the first time the car window opens -->
+  <script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.js" } }</script>
 </head>
 <body class="mako-root">
 
@@ -202,6 +204,22 @@
 
     </main>
 
+    <!-- MJP-01: 3D car viewer (car.js) -->
+    <aside class="car-dock mako-window" id="car-dock" data-state="open" aria-label="MJP-01 3D car">
+      <button type="button" class="car-head" id="car-min" aria-expanded="true" aria-controls="car-body" title="Minimize">
+        <span class="car-orb" aria-hidden="true"></span>
+        <span class="mako-label car-title">MJP-01</span>
+        <span class="car-icon" aria-hidden="true"></span>
+        <span class="sr-only">Show or minimize the 3D car</span>
+      </button>
+      <div class="car-body" id="car-body">
+        <div class="car-stage" id="car-stage" tabindex="0" aria-label="3D model of the MJP-01 race car. Drag to rotate, scroll or pinch to zoom, or use the arrow keys.">
+          <p class="car-msg" id="car-msg">Loading…</p>
+        </div>
+        <p class="car-hint"><span class="hint-mouse">Drag to spin · scroll to zoom</span><span class="hint-touch">Drag to spin · pinch to zoom</span></p>
+      </div>
+    </aside>
+
     <footer class="foot mako-window mako-window--flush">
       <div class="checker-strip" aria-hidden="true"></div>
       <p class="mono">MJP Tracker · Due Jan 29, 2027</p>
@@ -210,5 +228,6 @@
 
   <script src="data.js"></script>
   <script src="app.js"></script>
+  <script type="module" src="car.js"></script>
 </body>
 </html>

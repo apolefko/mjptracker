@@ -7,6 +7,9 @@ Plain HTML/CSS/JS, no build step. Served by GitHub Pages from `main` at https://
 - `data.js`: due date, checklist items (`done: true` to check one off), and week-by-week sizes
 - `app.js`: countdown, start lights, term tracker, size card, telemetry chart, password gate
 - `style.css`: dashboard layout and race-track pieces, drawn with Materia UI tokens
+- `car.js`: the MJP-01 window in the bottom-right corner, a 3D F1 car you can drag to spin, zoom, and minimize (remembered per browser). It adds the FFVII/PS1 look live: low-res render with hard pixels, vertex snapping, 15-bit colour with Bayer dither. The car's livery follows the Window colour.
+- `assets/mjp-car.glb`: the car model. It's built by `blender/build_car.py`, which also saves `blender/mjp-car.blend`. To change the car, edit the script and run `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python blender/build_car.py -- /tmp/previews` (the folder argument is optional and renders check images). The MJP lettering uses Press Start 2P (`blender/PressStart2P.ttf`, converted from the vendored font, OFL).
+- `vendor/three/`: three.js r187 (MIT), its prebuilt ES modules plus the GLTFLoader and OrbitControls add-ons, vendored as-is from the npm package. It's mapped as `three` by the import map in `index.html`, and only downloads the first time the car window opens.
 - `vendor/materia-ui/`: [Materia UI](https://materia-ui.com) CSS (`@bruceblay/materia-ui-css` v0.1.3) and its fonts, vendored so there's still no build step. To update, `npm pack @bruceblay/materia-ui-css` and copy `dist/mako.min.css` plus the fonts it references.
 
 The look comes from Materia UI, a fan-made CSS kit styled after the 1997 PlayStation *Final Fantasy VII* menus. The Window picker in the top bar switches between its six window colors (classic blue, mako, crimson, amethyst, midnight, gold) and remembers the choice.
