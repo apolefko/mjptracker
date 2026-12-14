@@ -22,7 +22,8 @@
   </script>
   <!-- Materia UI (materia-ui.com) · @bruceblay/materia-ui-css v0.1.3, vendored -->
   <link rel="stylesheet" href="vendor/materia-ui/mako.min.css">
-  <link rel="stylesheet" href="style.css">
+  <!-- ?v= is a cache-buster: bump it on every deploy so browsers never mix old and new files -->
+  <link rel="stylesheet" href="style.css?v=20261214c">
   <!-- three.js r187, vendored; car.js loads it only after "Click here to view" -->
   <script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.js" } }</script>
 </head>
@@ -230,8 +231,8 @@
     </footer>
   </div>
 
-  <script src="data.js"></script>
-  <script src="app.js"></script>
-  <script type="module" src="car.js"></script>
+  <script src="data.js?v=20261214c"></script>
+  <script src="app.js?v=20261214c"></script>
+  <script type="module" src="car.js?v=20261214c"></script>
 </body>
 </html>

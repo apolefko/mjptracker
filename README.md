@@ -15,3 +15,8 @@ Plain HTML/CSS/JS, no build step. Served by GitHub Pages from `main` at https://
 The look comes from Materia UI, a fan-made CSS kit styled after the 1997 PlayStation *Final Fantasy VII* menus. The Window picker in the top bar switches between its six window colors (classic blue, mako, crimson, amethyst, midnight, gold) and remembers the choice.
 
 The password gate is a simple client-side check (SHA-256 hash compare). It keeps casual visitors out, but it isn't real security. The page also has `noindex` and `robots.txt` set to keep it out of search engines.
+
+## Deploying
+
+GitHub Pages lets browsers cache every file for 10 minutes. So that a new deploy never mixes a fresh `index.html` with stale `style.css`/`app.js`/`data.js`/`car.js`, those are linked with a `?v=` version in `index.html`. **Bump that `v` (all four, same value) whenever you change any of those files or the car model.** car.js passes its own `v` on to `assets/mjp-car.glb`. The vendored files never change, so they aren't versioned.
+

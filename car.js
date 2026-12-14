@@ -97,7 +97,10 @@ async function createViewer(signal) {
   aborted();
 
   // Download the model first (abortable), so nothing touches the GPU until it's here.
-  const res = await fetch(new URL('./assets/mjp-car.glb', import.meta.url), { signal });
+  // Same ?v= cache-buster as car.js itself (set in index.html), so a new deploy never pairs with an old model.
+  const glbUrl = new URL('./assets/mjp-car.glb', import.meta.url);
+  glbUrl.search = new URL(import.meta.url).search;
+  const res = await fetch(glbUrl, { signal });
   if (!res.ok) throw new Error('mjp-car.glb: HTTP ' + res.status);
   const glb = await res.arrayBuffer();
   aborted();
