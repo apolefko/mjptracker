@@ -48,9 +48,10 @@ def hexrgb(h):
 MATS = {}
 
 
-def mat(name, hexcol, rough=0.6, metal=0.0, emit=0.0):
+def mat(name, hexcol, rough=0.6, metal=0.0, emit=0.0, two_sided=False):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
+    m.use_backface_culling = not two_sided  # exported as glTF doubleSided
     p = m.node_tree.nodes["Principled BSDF"]
     p.inputs["Base Color"].default_value = hexrgb(hexcol)
     p.inputs["Roughness"].default_value = rough
@@ -82,6 +83,12 @@ mat("Orb_Blue", "#6088f4", rough=0.15, emit=1.6)     # support
 mat("Orb_Red", "#e83838", rough=0.15, emit=1.6)      # summon
 mat("Orb_Yellow", "#f0e442", rough=0.15, emit=1.6)   # command
 mat("Orb_Purple", "#a868f0", rough=0.15, emit=1.6)   # independent
+# Florida palm
+mat("Trunk", "#a07c4c", rough=0.9)
+mat("TrunkDark", "#6e5232", rough=0.9)
+mat("Frond", "#46b04e", rough=0.8, two_sided=True)
+mat("FrondDark", "#2a7a3c", rough=0.8, two_sided=True)
+mat("Coconut", "#5c3c1e", rough=0.7)
 
 
 def new_obj(name, bm, mats):
@@ -377,18 +384,70 @@ for key, (x, y, w, orb_mat) in WHEELS.items():
                   (x + dx * (1 if x > 0 else 0.8), side * inner_x, z_in), (x, wy, z_out), 0.016, CAR, segs=4)
     strut("Pushrod_" + key, (x, wy, 0.24), (x - 0.15, side * 0.22, 0.58), 0.014, CAR, segs=4)
 
+CAR_OBJECTS = list(col.objects)
+
+# ---------------------------------------------------------------- Florida palm
+# One low-poly palm, exported beside the car as its own root ("Palm").
+# The web viewer clones it to line the track.
+PALM_H = 5.2  # trunk height in metres
+bm = bmesh.new()
+rings = []
+SEG = 8
+for i in range(SEG + 1):
+    t = i / SEG
+    cx, cz = 0.55 * t * t, PALM_H * t          # trunk leans as it rises
+    r = 0.24 + (0.13 - 0.24) * t
+    rings.append([bm.verts.new((cx + r * math.cos(a), r * math.sin(a), cz))
+                  for a in (k * math.tau / 6 for k in range(6))])
+for i, (a, b) in enumerate(zip(rings, rings[1:])):
+    for k in range(6):
+        f = bm.faces.new((a[k], a[(k + 1) % 6], b[(k + 1) % 6], b[k]))
+        f.material_index = i % 2                 # banded bark
+bm.faces.new(list(reversed(rings[0])))
+bm.faces.new(rings[-1])
+top = Vector((0.55, 0.0, PALM_H))
+FRONDS = 9
+for k in range(FRONDS):
+    ang = k * math.tau / FRONDS + 0.25 * math.sin(k * 2.7)
+    length = 2.3 + 0.35 * math.sin(k * 1.9)
+    lift = 1.1 + 0.3 * math.cos(k * 1.3)
+    d = Vector((math.cos(ang), math.sin(ang), 0))
+    perp = Vector((-d.y, d.x, 0))
+    rows = []
+    for j in range(6):
+        t = j / 5
+        w = 0.46 * math.sin(math.pi * min(1.0, 0.15 + t * 0.95)) + 0.015
+        c = top + d * (length * t) + Vector((0, 0, lift * t - 2.0 * t * t))
+        fold = Vector((0, 0, -0.35 * w))           # V-shaped leaf
+        rows.append((bm.verts.new(c + perp * w + fold), bm.verts.new(c), bm.verts.new(c - perp * w + fold)))
+    for (l0, c0, r0), (l1, c1, r1) in zip(rows, rows[1:]):
+        for quad in ((l0, c0, c1, l1), (c0, r0, r1, c1)):
+            f = bm.faces.new(quad)
+            f.material_index = 2 + (k % 2)
+for k in range(3):
+    a = k * math.tau / 3 + 0.4
+    res = bmesh.ops.create_uvsphere(bm, u_segments=6, v_segments=4, radius=0.12)
+    bmesh.ops.translate(bm, vec=top + Vector((0.2 * math.cos(a), 0.2 * math.sin(a), -0.22)), verts=res["verts"])
+    for f in {f for v in res["verts"] for f in v.link_faces}:
+        f.material_index = 4
+bmesh.ops.recalc_face_normals(bm, faces=[f for f in bm.faces if f.material_index in (0, 1, 4)])
+palm = new_obj("Palm_Mesh", bm, ["Trunk", "TrunkDark", "Frond", "FrondDark", "Coconut"])
+palm_root = bpy.data.objects.new("Palm", None)
+col.objects.link(palm_root)
+palm.parent = palm_root
+palm_root.location = (0.0, 7.0, 0.0)  # beside the car in Blender; the web viewer places its own copies
+
 # ---------------------------------------------------------------- tidy + export
 for ob in col.objects:
     if ob.type == "MESH":
         for p in ob.data.polygons:
             p.use_smooth = False
 
-# put everything except the wheels under one root so the web viewer can spin wheels
+# the car under one root ("MJP-01"); wheels stay separate nodes so the web viewer can spin them
 root = bpy.data.objects.new("MJP-01", None)
 col.objects.link(root)
-for ob in list(col.objects):
-    if ob is not root:
-        ob.parent = root
+for ob in CAR_OBJECTS:
+    ob.parent = root
 
 os.makedirs(os.path.dirname(GLB), exist_ok=True)
 bpy.ops.export_scene.gltf(
