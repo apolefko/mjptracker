@@ -731,9 +731,12 @@ td .by { color: var(--muted); font-size: var(--t-xs); }
   text-align: center;
   padding: 0 20px;
 }
-.car-msg[hidden], .car-load[hidden] { display: none; }
-.car-hint { margin-top: 8px; font-size: var(--t-xs); color: var(--muted); }
-.car-dock:not(.loaded) .car-hint { display: none; }
+.car-msg[hidden], .car-load[hidden], .car-stop[hidden] { display: none; }
+.car-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; margin-top: 8px; }
+.car-dock[data-view="idle"] .car-foot, .car-dock[data-view="failed"] .car-foot { display: none; }
+.car-hint { font-size: var(--t-xs); color: var(--muted); }
+.car-dock:not(.loaded) .car-hint { visibility: hidden; }
+.car-stop { margin-left: auto; }
 .hint-touch { display: none; }
 @media (pointer: coarse) { .hint-touch { display: inline; } .hint-mouse { display: none; } }
 

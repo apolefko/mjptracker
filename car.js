@@ -8,7 +8,12 @@
      - cuts colour to 15-bit (5 bits a channel) with a 4x4 Bayer dither
      - flat-shaded Lambert lighting
    The car's main livery colour follows the site's window theme.
-   three.js and the model load only after "Click here to view".
+
+   Nothing loads until "Click here to view". Stop and Minimize both shut
+   the viewer down completely: any download still running is aborted,
+   the render loop and observers stop, GPU memory is freed and the WebGL
+   context is released. The window then goes back to "Click here to view".
+   While it runs, it also pauses whenever it's scrolled out of view.
    ============================================================ */
 
 const dock = document.getElementById('car-dock');
@@ -16,241 +21,310 @@ const head = document.getElementById('car-min');
 const stage = document.getElementById('car-stage');
 const msg = document.getElementById('car-msg');
 const loadBtn = document.getElementById('car-load');
+const stopBtn = document.getElementById('car-stop');
 const STORE = 'mjp-car';
 const PX = 2; // CSS pixels per rendered pixel
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let viewer = null; // Promise<{ play, pause }> once started
+let session = null; // { ac: AbortController, dispose: function | null } while loading or running
 
-/* ---------------- open / minimize / load ----------------
-   Nothing heavy loads on page load: the window shows a "Click here to view"
-   button, and three.js plus the model load only when someone presses it.
-   Minimizing folds the window to its title bar (remembered per browser). */
+/* ---------------- states: idle -> loading -> running (or failed) ---------------- */
+function show(view, text) {
+  dock.dataset.view = view;
+  dock.classList.toggle('loaded', view === 'running');
+  loadBtn.hidden = view !== 'idle';
+  stopBtn.hidden = view !== 'loading' && view !== 'running';
+  msg.hidden = view !== 'loading' && view !== 'failed';
+  if (text) msg.textContent = text;
+}
+
+function start() {
+  if (session) return;
+  const ac = new AbortController();
+  session = { ac, dispose: null };
+  show('loading', 'Loading…');
+  createViewer(ac.signal).then((dispose) => {
+    if (ac.signal.aborted) { dispose(); return; }
+    session.dispose = dispose;
+    show('running');
+    stage.focus({ preventScroll: true });
+  }).catch((err) => {
+    if (ac.signal.aborted) return; // stopped on purpose
+    console.error(err);
+    session = null;
+    show('failed', "The 3D car can't run in this browser.");
+  });
+}
+
+function stop() {
+  if (session) {
+    session.ac.abort();
+    if (session.dispose) session.dispose();
+    session = null;
+  }
+  show('idle');
+}
+
+/* ---------------- open / minimize ---------------- */
 function setOpen(open, save) {
   dock.dataset.state = open ? 'open' : 'min';
   head.setAttribute('aria-expanded', String(open));
   head.title = open ? 'Minimize' : 'Show the car';
   if (save) { try { localStorage.setItem(STORE, open ? 'open' : 'min'); } catch (e) { /* private mode */ } }
-  if (viewer) viewer.then((v) => v && (open ? v.play() : v.pause()));
-}
-
-function load() {
-  if (viewer) return;
-  loadBtn.hidden = true;
-  msg.hidden = false;
-  dock.classList.add('loaded');
-  viewer = createViewer().catch((err) => { console.error(err); fail(); return null; });
-  viewer.then((v) => { if (v) { v.play(); stage.focus({ preventScroll: true }); } });
+  if (!open) stop(); // minimizing shuts the viewer down
 }
 
 let saved = null;
 try { saved = localStorage.getItem(STORE); } catch (e) { /* private mode */ }
+show('idle');
 setOpen(saved !== 'min', false);
 head.addEventListener('click', () => setOpen(dock.dataset.state !== 'open', true));
-loadBtn.addEventListener('click', load);
-
-function fail() {
-  msg.hidden = false;
-  msg.textContent = "The 3D car can't run in this browser.";
-}
+loadBtn.addEventListener('click', start);
+stopBtn.addEventListener('click', () => { stop(); loadBtn.focus(); });
+// leaving the page: release the GPU straight away rather than waiting for GC
+addEventListener('pagehide', () => { if (session) stop(); });
 
 /* ---------------- the viewer ---------------- */
-async function createViewer() {
+// Builds the viewer and resolves to a dispose() that undoes all of it.
+// Throws if the signal aborts first, after cleaning up whatever it made.
+async function createViewer(signal) {
+  const aborted = () => { if (signal.aborted) throw new DOMException('Stopped', 'AbortError'); };
   const THREE = await import('./vendor/three/build/three.module.js');
   const { GLTFLoader } = await import('./vendor/three/addons/loaders/GLTFLoader.js');
   const { OrbitControls } = await import('./vendor/three/addons/controls/OrbitControls.js');
+  aborted();
 
-  const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'low-power' });
-  renderer.setPixelRatio(1);
-  renderer.setClearColor(0x000000, 0);
-  const canvas = renderer.domElement;
-  canvas.className = 'car-canvas';
-  stage.appendChild(canvas);
+  // Download the model first (abortable), so nothing touches the GPU until it's here.
+  const res = await fetch(new URL('./assets/mjp-car.glb', import.meta.url), { signal });
+  if (!res.ok) throw new Error('mjp-car.glb: HTTP ' + res.status);
+  const glb = await res.arrayBuffer();
+  aborted();
+  const gltf = await new GLTFLoader().parseAsync(glb, '');
+  aborted();
 
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(30, 16 / 10, 0.1, 100);
+  const cleanups = [];
+  const dispose = () => { while (cleanups.length) { try { cleanups.pop()(); } catch (e) { console.error(e); } } };
+  try {
 
-  scene.add(new THREE.HemisphereLight(0xc4ccff, 0x1c1e38, 1.6));
-  const key = new THREE.DirectionalLight(0xffffff, 2.4);
-  key.position.set(4, 7, 5);
-  scene.add(key);
-  const rim = new THREE.DirectionalLight(0x7cf4ff, 0.9); // cyan back light, Materia's label colour
-  rim.position.set(-6, 3, -4);
-  scene.add(rim);
+    const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'low-power' });
+    renderer.setPixelRatio(1);
+    renderer.setClearColor(0x000000, 0);
+    const canvas = renderer.domElement;
+    canvas.className = 'car-canvas';
+    stage.appendChild(canvas);
+    cleanups.push(() => { renderer.dispose(); renderer.forceContextLoss(); canvas.remove(); });
 
-  // Shared uniform: rendered size in pixels, for vertex snapping and the dither.
-  const uRes = { value: new THREE.Vector2(160, 100) };
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(30, 16 / 10, 0.1, 100);
 
-  function ps1(material) {
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.uRes = uRes;
-      shader.vertexShader = 'uniform vec2 uRes;\n' + shader.vertexShader.replace(
-        '#include <project_vertex>',
-        `#include <project_vertex>
-        // PS1-style: snap each vertex to the low-res pixel grid
-        vec2 snap = uRes * 0.5;
-        gl_Position.xy = floor(gl_Position.xy / gl_Position.w * snap + 0.5) / snap * gl_Position.w;`
-      );
-      shader.fragmentShader = 'uniform vec2 uRes;\n' + shader.fragmentShader.replace(
-        '#include <dithering_fragment>',
-        `#include <dithering_fragment>
-        // 15-bit colour with an ordered 4x4 Bayer dither, like the PlayStation's
-        ivec2 p = ivec2(mod(gl_FragCoord.xy, 4.0));
-        int i = p.x + p.y * 4;
-        float bayer[16] = float[16](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
-        float d = (bayer[i] / 16.0 - 0.5) / 31.0;
-        gl_FragColor.rgb = floor(clamp(gl_FragColor.rgb + d, 0.0, 1.0) * 31.0 + 0.5) / 31.0;`
-      );
-    };
-    material.customProgramCacheKey = () => 'ps1';
-    return material;
-  }
+    scene.add(new THREE.HemisphereLight(0xc4ccff, 0x1c1e38, 1.6));
+    const key = new THREE.DirectionalLight(0xffffff, 2.4);
+    key.position.set(4, 7, 5);
+    scene.add(key);
+    const rim = new THREE.DirectionalLight(0x7cf4ff, 0.9); // cyan back light, Materia's label colour
+    rim.position.set(-6, 3, -4);
+    scene.add(rim);
 
-  // Ground: a checkered disc that fades out, with a soft shadow under the car.
-  const tex = document.createElement('canvas');
-  tex.width = tex.height = 64;
-  const g = tex.getContext('2d');
-  const grad = g.createRadialGradient(32, 32, 4, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(0,0,16,0.75)');
-  grad.addColorStop(0.55, 'rgba(0,0,16,0.45)');
-  grad.addColorStop(1, 'rgba(0,0,16,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  g.globalCompositeOperation = 'source-atop';
-  g.fillStyle = 'rgba(236,238,242,0.16)';
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if ((x + y) % 2) g.fillRect(x * 4, y * 4, 4, 4);
-  const groundTex = new THREE.CanvasTexture(tex);
-  groundTex.magFilter = groundTex.minFilter = THREE.NearestFilter;
-  groundTex.colorSpace = THREE.SRGBColorSpace;
-  const ground = new THREE.Mesh(
-    new THREE.CircleGeometry(4.2, 24),
-    new THREE.MeshBasicMaterial({ map: groundTex, transparent: true, depthWrite: false })
-  );
-  ground.rotation.x = -Math.PI / 2;
-  scene.add(ground);
+    // Shared uniform: rendered size in pixels, for vertex snapping and the dither.
+    const uRes = { value: new THREE.Vector2(160, 100) };
 
-  // Load the car and swap its PBR materials for flat Lambert ones.
-  const gltf = await new GLTFLoader().loadAsync(new URL('./assets/mjp-car.glb', import.meta.url).href);
-  const car = gltf.scene;
-  const mats = new Map();
-  const orbs = [];
-  const wheels = [];
-  car.traverse((o) => {
-    if (o.name.startsWith('Wheel_')) wheels.push(o);
-    if (!o.isMesh) return;
-    const list = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => {
-      if (!mats.has(m.name)) {
-        const lm = ps1(new THREE.MeshLambertMaterial({
-          name: m.name, color: m.color, emissive: m.emissive,
-          emissiveIntensity: m.emissiveIntensity, flatShading: true,
-        }));
-        if (m.name.startsWith('Orb_')) orbs.push({ m: lm, base: lm.emissiveIntensity, ph: orbs.length * 1.3 });
-        mats.set(m.name, lm);
-      }
-      return mats.get(m.name);
-    });
-    o.material = Array.isArray(o.material) ? list : list[0];
-  });
-  scene.add(car);
-
-  // Livery follows the Materia window colour picked in the top bar.
-  const livery = mats.get('Livery');
-  const hsl = {};
-  function recolor() {
-    if (!livery) return;
-    const tl = getComputedStyle(document.documentElement).getPropertyValue('--mako-win-tl').trim() || '#0000b0';
-    livery.color.setStyle(tl).getHSL(hsl);
-    livery.color.setHSL(hsl.h, hsl.s, Math.max(0.4, hsl.l));
-    requestRender();
-  }
-  new MutationObserver(recolor).observe(document.documentElement, { attributes: true, attributeFilter: ['data-mako-theme'] });
-
-  // Frame the car.
-  const box = new THREE.Box3().setFromObject(car);
-  const center = box.getCenter(new THREE.Vector3());
-  const radius = box.getSize(new THREE.Vector3()).length() / 2;
-  const dist = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.6;
-  center.y *= 0.8;
-  camera.position.set(center.x + dist * 0.62, center.y + dist * 0.36, center.z + dist * 0.70);
-  camera.lookAt(center);
-
-  const controls = new OrbitControls(camera, canvas);
-  controls.target.copy(center);
-  controls.enablePan = false;
-  controls.enableDamping = !reduceMotion;
-  controls.dampingFactor = 0.08;
-  controls.minDistance = dist * 0.5;
-  controls.maxDistance = dist * 1.6;
-  controls.minPolarAngle = 0.12 * Math.PI;
-  controls.maxPolarAngle = 0.48 * Math.PI;
-  controls.autoRotate = !reduceMotion;
-  controls.autoRotateSpeed = 1.4;
-  controls.update();
-
-  let resumeTimer = 0;
-  controls.addEventListener('start', () => {
-    controls.autoRotate = false;
-    clearTimeout(resumeTimer);
-    stage.classList.add('dragging');
-  });
-  controls.addEventListener('end', () => {
-    stage.classList.remove('dragging');
-    if (!reduceMotion) resumeTimer = setTimeout(() => { controls.autoRotate = true; }, 4000);
-  });
-  controls.addEventListener('change', requestRender);
-
-  // Keyboard: arrows spin, +/- zoom.
-  stage.addEventListener('keydown', (e) => {
-    const spin = { ArrowLeft: -0.2, ArrowRight: 0.2 }[e.key];
-    const zoom = { '+': 0.9, '=': 0.9, '-': 1.1, '_': 1.1 }[e.key];
-    if (!spin && !zoom) return;
-    e.preventDefault();
-    const off = camera.position.clone().sub(controls.target);
-    if (spin) off.applyAxisAngle(new THREE.Vector3(0, 1, 0), spin);
-    if (zoom) off.setLength(THREE.MathUtils.clamp(off.length() * zoom, controls.minDistance, controls.maxDistance));
-    camera.position.copy(controls.target).add(off);
-    controls.autoRotate = false;
-    controls.update();
-  });
-
-  // Size: the canvas renders at 1/PX of the stage and CSS scales it up with hard pixels.
-  function resize() {
-    const w = Math.max(1, Math.round(stage.clientWidth / PX));
-    const h = Math.max(1, Math.round(stage.clientHeight / PX));
-    renderer.setSize(w, h, false);
-    uRes.value.set(w, h);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    requestRender();
-  }
-  new ResizeObserver(resize).observe(stage);
-
-  // Render loop: only while the window is open and the tab is visible.
-  const timer = new THREE.Timer();
-  let running = false;
-  let raf = 0;
-  function frame(ts) {
-    raf = 0;
-    timer.update(ts);
-    const dt = Math.min(timer.getDelta(), 0.1);
-    const t = timer.getElapsed();
-    if (!reduceMotion) {
-      for (const w of wheels) w.rotation.z -= dt * 2.2; // roll forward (car nose is +X)
-      for (const o of orbs) o.m.emissiveIntensity = o.base * (0.7 + 0.4 * Math.sin(t * 2.2 + o.ph));
+    function ps1(material) {
+      material.onBeforeCompile = (shader) => {
+        shader.uniforms.uRes = uRes;
+        shader.vertexShader = 'uniform vec2 uRes;\n' + shader.vertexShader.replace(
+          '#include <project_vertex>',
+          `#include <project_vertex>
+          // PS1-style: snap each vertex to the low-res pixel grid
+          vec2 snap = uRes * 0.5;
+          gl_Position.xy = floor(gl_Position.xy / gl_Position.w * snap + 0.5) / snap * gl_Position.w;`
+        );
+        shader.fragmentShader = 'uniform vec2 uRes;\n' + shader.fragmentShader.replace(
+          '#include <dithering_fragment>',
+          `#include <dithering_fragment>
+          // 15-bit colour with an ordered 4x4 Bayer dither, like the PlayStation's
+          ivec2 p = ivec2(mod(gl_FragCoord.xy, 4.0));
+          int i = p.x + p.y * 4;
+          float bayer[16] = float[16](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
+          float d = (bayer[i] / 16.0 - 0.5) / 31.0;
+          gl_FragColor.rgb = floor(clamp(gl_FragColor.rgb + d, 0.0, 1.0) * 31.0 + 0.5) / 31.0;`
+        );
+      };
+      material.customProgramCacheKey = () => 'ps1';
+      return material;
     }
-    controls.update(dt);
-    renderer.render(scene, camera);
-    if (running && !reduceMotion) raf = requestAnimationFrame(frame);
+
+    // Ground: a checkered disc that fades out, with a soft shadow under the car.
+    const tex = document.createElement('canvas');
+    tex.width = tex.height = 64;
+    const g = tex.getContext('2d');
+    const grad = g.createRadialGradient(32, 32, 4, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(0,0,16,0.75)');
+    grad.addColorStop(0.55, 'rgba(0,0,16,0.45)');
+    grad.addColorStop(1, 'rgba(0,0,16,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = 'rgba(236,238,242,0.16)';
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if ((x + y) % 2) g.fillRect(x * 4, y * 4, 4, 4);
+    const groundTex = new THREE.CanvasTexture(tex);
+    groundTex.magFilter = groundTex.minFilter = THREE.NearestFilter;
+    groundTex.colorSpace = THREE.SRGBColorSpace;
+    const ground = new THREE.Mesh(
+      new THREE.CircleGeometry(4.2, 24),
+      new THREE.MeshBasicMaterial({ map: groundTex, transparent: true, depthWrite: false })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    scene.add(ground);
+
+    // Swap the car's PBR materials for flat Lambert ones.
+    const car = gltf.scene;
+    const mats = new Map();
+    const orbs = [];
+    const wheels = [];
+    car.traverse((o) => {
+      if (o.name.startsWith('Wheel_')) wheels.push(o);
+      if (!o.isMesh) return;
+      const list = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => {
+        if (!mats.has(m.name)) {
+          const lm = ps1(new THREE.MeshLambertMaterial({
+            name: m.name, color: m.color, emissive: m.emissive,
+            emissiveIntensity: m.emissiveIntensity, flatShading: true,
+          }));
+          if (m.name.startsWith('Orb_')) orbs.push({ m: lm, base: lm.emissiveIntensity, ph: orbs.length * 1.3 });
+          mats.set(m.name, lm);
+        }
+        return mats.get(m.name);
+      });
+      o.material = Array.isArray(o.material) ? list : list[0];
+    });
+    scene.add(car);
+    cleanups.push(() => {
+      const seen = new Set();
+      scene.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        for (const m of [].concat(o.material || [])) seen.add(m);
+      });
+      for (const m of seen) { if (m.map) m.map.dispose(); m.dispose(); }
+      for (const m of mats.values()) m.dispose();
+      groundTex.dispose();
+    });
+
+    // Livery follows the Materia window colour picked in the top bar.
+    const livery = mats.get('Livery');
+    const hsl = {};
+    function recolor() {
+      if (!livery) return;
+      const tl = getComputedStyle(document.documentElement).getPropertyValue('--mako-win-tl').trim() || '#0000b0';
+      livery.color.setStyle(tl).getHSL(hsl);
+      livery.color.setHSL(hsl.h, hsl.s, Math.max(0.4, hsl.l));
+      requestRender();
+    }
+    const themeWatch = new MutationObserver(recolor);
+    themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-mako-theme'] });
+    cleanups.push(() => themeWatch.disconnect());
+
+    // Frame the car.
+    const box = new THREE.Box3().setFromObject(car);
+    const center = box.getCenter(new THREE.Vector3());
+    const radius = box.getSize(new THREE.Vector3()).length() / 2;
+    const dist = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.6;
+    center.y *= 0.8;
+    camera.position.set(center.x + dist * 0.62, center.y + dist * 0.36, center.z + dist * 0.70);
+    camera.lookAt(center);
+
+    const controls = new OrbitControls(camera, canvas);
+    controls.target.copy(center);
+    controls.enablePan = false;
+    controls.enableDamping = !reduceMotion;
+    controls.dampingFactor = 0.08;
+    controls.minDistance = dist * 0.5;
+    controls.maxDistance = dist * 1.6;
+    controls.minPolarAngle = 0.12 * Math.PI;
+    controls.maxPolarAngle = 0.48 * Math.PI;
+    controls.autoRotate = !reduceMotion;
+    controls.autoRotateSpeed = 1.4;
+    controls.update();
+    cleanups.push(() => controls.dispose());
+
+    let resumeTimer = 0;
+    cleanups.push(() => { clearTimeout(resumeTimer); stage.classList.remove('dragging'); });
+    controls.addEventListener('start', () => {
+      controls.autoRotate = false;
+      clearTimeout(resumeTimer);
+      stage.classList.add('dragging');
+    });
+    controls.addEventListener('end', () => {
+      stage.classList.remove('dragging');
+      if (!reduceMotion) resumeTimer = setTimeout(() => { controls.autoRotate = true; }, 4000);
+    });
+    controls.addEventListener('change', requestRender);
+
+    // Keyboard: arrows spin, +/- zoom.
+    function onKey(e) {
+      const spin = { ArrowLeft: -0.2, ArrowRight: 0.2 }[e.key];
+      const zoom = { '+': 0.9, '=': 0.9, '-': 1.1, '_': 1.1 }[e.key];
+      if (!spin && !zoom) return;
+      e.preventDefault();
+      const off = camera.position.clone().sub(controls.target);
+      if (spin) off.applyAxisAngle(new THREE.Vector3(0, 1, 0), spin);
+      if (zoom) off.setLength(THREE.MathUtils.clamp(off.length() * zoom, controls.minDistance, controls.maxDistance));
+      camera.position.copy(controls.target).add(off);
+      controls.autoRotate = false;
+      controls.update();
+    }
+    stage.addEventListener('keydown', onKey);
+    cleanups.push(() => stage.removeEventListener('keydown', onKey));
+
+    // Size: the canvas renders at 1/PX of the stage and CSS scales it up with hard pixels.
+    function resize() {
+      const w = Math.max(1, Math.round(stage.clientWidth / PX));
+      const h = Math.max(1, Math.round(stage.clientHeight / PX));
+      renderer.setSize(w, h, false);
+      uRes.value.set(w, h);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      requestRender();
+    }
+    const sizeWatch = new ResizeObserver(resize);
+    sizeWatch.observe(stage);
+    cleanups.push(() => sizeWatch.disconnect());
+
+    // Render loop: runs only while the stage is on screen (and the tab is visible,
+    // which requestAnimationFrame handles by itself).
+    const timer = new THREE.Timer();
+    let inView = true;
+    let raf = 0; // the one scheduled frame, if any: there is never more than one
+    let disposed = false;
+    cleanups.push(() => { disposed = true; inView = false; if (raf) cancelAnimationFrame(raf); raf = 0; });
+    function frame(ts) {
+      raf = 0;
+      if (disposed) return;
+      timer.update(ts);
+      const dt = Math.min(timer.getDelta(), 0.1);
+      const t = timer.getElapsed();
+      if (!reduceMotion) {
+        for (const w of wheels) w.rotation.z -= dt * 2.2; // roll forward (car nose is +X)
+        for (const o of orbs) o.m.emissiveIntensity = o.base * (0.7 + 0.4 * Math.sin(t * 2.2 + o.ph));
+      }
+      controls.update(dt);
+      renderer.render(scene, camera);
+      // controls.update() may already have asked for the next frame via 'change'
+      if (inView && !reduceMotion && !raf) raf = requestAnimationFrame(frame);
+    }
+    function requestRender() { if (!raf && !disposed) raf = requestAnimationFrame(frame); }
+
+    const viewWatch = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      if (inView) { timer.reset(); requestRender(); } else if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    });
+    viewWatch.observe(stage);
+    cleanups.push(() => viewWatch.disconnect());
+
+    recolor();
+    resize();
+  } catch (err) {
+    dispose(); // undo whatever was built before the failure
+    throw err;
   }
-  function requestRender() { if (!raf) raf = requestAnimationFrame(frame); }
-
-  recolor();
-  resize();
-  msg.hidden = true;
-  stage.classList.add('ready');
-
-  return {
-    play() { running = true; timer.reset(); requestRender(); },
-    pause() { running = false; if (raf) { cancelAnimationFrame(raf); raf = 0; } },
-  };
+  return dispose;
 }
