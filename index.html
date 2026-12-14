@@ -23,8 +23,8 @@
   <!-- Materia UI (materia-ui.com) · @bruceblay/materia-ui-css v0.1.3, vendored -->
   <link rel="stylesheet" href="vendor/materia-ui/mako.min.css">
   <!-- ?v= is a cache-buster: bump it on every deploy so browsers never mix old and new files -->
-  <link rel="stylesheet" href="style.css?v=20261214c">
-  <!-- three.js r187, vendored; car.js loads it only after "Click here to view" -->
+  <link rel="stylesheet" href="style.css?v=20261214d">
+  <!-- three.js r187, vendored; viewer.js loads it only after "Click here to view" -->
   <script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.js" } }</script>
 </head>
 <body class="mako-root">
@@ -75,21 +75,21 @@
     </header>
 
     <!-- MJP-01: 3D car viewer (car.js) -->
-    <section class="car-dock mako-window" id="car-dock" data-state="open" aria-label="MJP-01 3D car">
-      <button type="button" class="car-head" id="car-min" aria-expanded="true" aria-controls="car-body" title="Minimize">
-        <span class="car-orb" aria-hidden="true"></span>
-        <span class="mako-label car-title">MJP-01</span>
-        <span class="car-icon" aria-hidden="true"></span>
-        <span class="sr-only">Show or minimize the 3D car</span>
+    <section class="viewer mako-window" id="car-dock" data-state="open" aria-label="the MJP-01 3D car">
+      <button type="button" class="viewer-head" aria-expanded="true" aria-controls="car-body" title="Minimize">
+        <span class="viewer-orb" aria-hidden="true"></span>
+        <span class="mako-label viewer-title">MJP-01</span>
+        <span class="viewer-icon" aria-hidden="true"></span>
+        <span class="sr-only">Show or minimize the MJP-01 3D car</span>
       </button>
-      <div class="car-body" id="car-body">
-        <div class="car-stage" id="car-stage" tabindex="0" aria-label="3D model of the MJP-01 race car. Drag to rotate, scroll or pinch to zoom, or use the arrow keys.">
-          <button type="button" class="car-load mako-button" id="car-load">Click here to view</button>
-          <p class="car-msg" id="car-msg" hidden>Loading…</p>
+      <div class="viewer-body" id="car-body">
+        <div class="viewer-stage" tabindex="0" aria-label="3D model of the MJP-01 race car. Drag to rotate, scroll or pinch to zoom, or use the arrow keys.">
+          <button type="button" class="viewer-load mako-button">Click here to view</button>
+          <p class="viewer-msg" hidden>Loading…</p>
         </div>
-        <div class="car-foot">
-          <p class="car-hint"><span class="hint-mouse">Drag to spin · scroll to zoom</span><span class="hint-touch">Drag to spin · pinch to zoom</span></p>
-          <button type="button" class="car-stop mako-button mako-button--sm" id="car-stop" hidden>Stop</button>
+        <div class="viewer-foot">
+          <p class="viewer-hint"><span class="hint-mouse">Drag to spin · scroll to zoom</span><span class="hint-touch">Drag to spin · pinch to zoom</span></p>
+          <button type="button" class="viewer-stop mako-button mako-button--sm" hidden>Stop</button>
         </div>
       </div>
     </section>
@@ -225,14 +225,35 @@
 
     </main>
 
+    <!-- Gremlin & Dua: 3D dogs (dogs.js), starts minimized -->
+    <section class="viewer mako-window" id="dogs-dock" data-state="min" aria-label="Gremlin and Dua in 3D">
+      <button type="button" class="viewer-head" aria-expanded="false" aria-controls="dogs-body" title="Show">
+        <span class="viewer-orb viewer-orb--gold" aria-hidden="true"></span>
+        <span class="mako-label viewer-title">Gremlin &amp; Dua</span>
+        <span class="viewer-icon" aria-hidden="true"></span>
+        <span class="sr-only">Show or minimize Gremlin and Dua in 3D</span>
+      </button>
+      <div class="viewer-body" id="dogs-body">
+        <div class="viewer-stage" tabindex="0" aria-label="3D models of Gremlin and Dua, tails wagging. Drag to rotate, scroll or pinch to zoom, or use the arrow keys.">
+          <button type="button" class="viewer-load mako-button">Click here to view</button>
+          <p class="viewer-msg" hidden>Loading…</p>
+        </div>
+        <div class="viewer-foot">
+          <p class="viewer-hint"><span class="hint-mouse">Drag to spin · scroll to zoom</span><span class="hint-touch">Drag to spin · pinch to zoom</span></p>
+          <button type="button" class="viewer-stop mako-button mako-button--sm" hidden>Stop</button>
+        </div>
+      </div>
+    </section>
+
     <footer class="foot mako-window mako-window--flush">
       <div class="checker-strip" aria-hidden="true"></div>
       <p class="mono">MJP Tracker · Due Jan 29, 2027</p>
     </footer>
   </div>
 
-  <script src="data.js?v=20261214c"></script>
-  <script src="app.js?v=20261214c"></script>
-  <script type="module" src="car.js?v=20261214c"></script>
+  <script src="data.js?v=20261214d"></script>
+  <script src="app.js?v=20261214d"></script>
+  <script type="module" src="car.js?v=20261214d"></script>
+  <script type="module" src="dogs.js?v=20261214d"></script>
 </body>
 </html>

@@ -659,10 +659,11 @@ td .by { color: var(--muted); font-size: var(--t-xs); }
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 
-/* ---------- MJP-01 car window (car.js) ---------- */
-/* sits under the title and Window boxes, full width */
-.car-dock { margin-bottom: var(--gap); padding: 4px 14px 12px; }
-.car-head {
+/* ---------- 3D windows: MJP-01 car (car.js) and the dogs (dogs.js), shell in viewer.js ---------- */
+/* full width: the car under the title and Window boxes, the dogs under the dashboard */
+.viewer { margin-bottom: var(--gap); padding: 4px 14px 12px; }
+#dogs-dock { margin: var(--gap) 0 0; }
+.viewer-head {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -673,29 +674,29 @@ td .by { color: var(--muted); font-size: var(--t-xs); }
   cursor: pointer;
   text-align: left;
 }
-.car-title { font-size: 18px; flex: 1; }
-.car-orb { /* a materia orb, like the ones on the car */
+.viewer-title { font-size: 18px; flex: 1; }
+.viewer-orb { /* a materia orb, like the ones on the car */
   width: 14px; height: 14px; flex: none;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #fff 0 12%, var(--mako-mp-end) 22%, var(--green) 55%, #0a5a20 100%);
   box-shadow: 0 0 6px var(--green), 1px 1px 0 #000;
 }
-.car-icon {
+.viewer-icon {
   width: 24px; height: 20px; flex: none;
   border: 2px solid var(--mako-border-light);
   border-radius: 3px;
   box-shadow: 0 0 0 1px var(--mako-border-outer);
   position: relative;
 }
-.car-icon::after { /* minimize bar */
+.viewer-icon::after { /* minimize bar */
   content: "";
   position: absolute; left: 4px; right: 4px; bottom: 3px; height: 3px;
   background: var(--mako-border-light);
 }
-.car-head:hover .car-icon, .car-head:focus-visible .car-icon { border-color: var(--cyan-hi); }
-.car-head:hover .car-icon::after { background: var(--cyan-hi); }
+.viewer-head:hover .viewer-icon, .viewer-head:focus-visible .viewer-icon { border-color: var(--cyan-hi); }
+.viewer-head:hover .viewer-icon::after { background: var(--cyan-hi); }
 
-.car-stage {
+.viewer-stage {
   position: relative;
   height: clamp(210px, 30vw, 360px);
   border-radius: 3px;
@@ -706,9 +707,9 @@ td .by { color: var(--muted); font-size: var(--t-xs); }
   overflow: hidden;
 }
 /* drag and touch belong to the car only once it has loaded, so the page still scrolls before that */
-.car-dock.loaded .car-stage { cursor: grab; touch-action: none; }
-.car-stage.dragging { cursor: grabbing; }
-.car-load { /* centred without transform: Materia's pressed state uses transform */
+.viewer.loaded .viewer-stage { cursor: grab; touch-action: none; }
+.viewer-stage.dragging { cursor: grabbing; }
+.viewer-load { /* centred without transform: Materia's pressed state uses transform */
   position: absolute;
   inset: 0;
   margin: auto;
@@ -716,14 +717,13 @@ td .by { color: var(--muted); font-size: var(--t-xs); }
   height: fit-content;
   white-space: nowrap;
 }
-.car-canvas {
+.viewer-canvas {
   position: absolute; inset: 0;
   width: 100%; height: 100%;
   display: block;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
 }
-.car-msg {
+.viewer-canvas--pixel { image-rendering: pixelated; image-rendering: crisp-edges; }
+.viewer-msg {
   position: absolute; inset: 0;
   display: grid; place-items: center;
   font-size: var(--t-xs);
@@ -731,23 +731,36 @@ td .by { color: var(--muted); font-size: var(--t-xs); }
   text-align: center;
   padding: 0 20px;
 }
-.car-msg[hidden], .car-load[hidden], .car-stop[hidden] { display: none; }
-.car-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; margin-top: 8px; }
-.car-dock[data-view="idle"] .car-foot, .car-dock[data-view="failed"] .car-foot { display: none; }
-.car-hint { font-size: var(--t-xs); color: var(--muted); }
-.car-dock:not(.loaded) .car-hint { visibility: hidden; }
-.car-stop { margin-left: auto; }
+.viewer-msg[hidden], .viewer-load[hidden], .viewer-stop[hidden] { display: none; }
+.viewer-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; margin-top: 8px; }
+.viewer[data-view="idle"] .viewer-foot, .viewer[data-view="failed"] .viewer-foot { display: none; }
+.viewer-hint { font-size: var(--t-xs); color: var(--muted); }
+.viewer:not(.loaded) .viewer-hint { visibility: hidden; }
+.viewer-stop { margin-left: auto; }
 .hint-touch { display: none; }
 @media (pointer: coarse) { .hint-touch { display: inline; } .hint-mouse { display: none; } }
 
 /* minimized: just the title bar */
-.car-dock[data-state="min"] { padding: 2px 14px 0; }
-.car-dock[data-state="min"] .car-head { padding: 4px 2px 6px; }
-.car-dock[data-state="min"] .car-body { display: none; }
-.car-dock[data-state="min"] .car-icon::after { /* restore box */
+.viewer[data-state="min"] { padding: 2px 14px 0; }
+.viewer[data-state="min"] .viewer-head { padding: 4px 2px 6px; }
+.viewer[data-state="min"] .viewer-body { display: none; }
+.viewer[data-state="min"] .viewer-icon::after { /* restore box */
   top: 3px; bottom: 3px; height: auto;
   background: none;
   border: 2px solid var(--mako-border-light);
   border-top-width: 4px;
 }
-.car-dock[data-state="min"] .car-head:hover .car-icon::after { border-color: var(--cyan-hi); background: none; }
+.viewer[data-state="min"] .viewer-head:hover .viewer-icon::after { border-color: var(--cyan-hi); background: none; }
+.viewer-orb--gold { background: radial-gradient(circle at 35% 30%, #fff 0 12%, #fff6b0 22%, var(--yellow) 55%, #7a6a10 100%); box-shadow: 0 0 6px var(--yellow), 1px 1px 0 #000; }
+.viewer-tag { /* dog name tags, positioned by dogs.js */
+  position: absolute; left: 0; top: 0;
+  pointer-events: none;
+  font-size: 14px;
+  white-space: nowrap;
+  padding: 2px 6px 3px;
+  border-radius: 3px;
+  background: rgba(0, 0, 16, 0.55);
+  box-shadow: 0 0 0 1px var(--well-line);
+  transition: opacity .2s;
+}
+
