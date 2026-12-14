@@ -8,40 +8,46 @@
      - cuts colour to 15-bit (5 bits a channel) with a 4x4 Bayer dither
      - flat-shaded Lambert lighting
    The car's main livery colour follows the site's window theme.
-   three.js loads only the first time the window is opened.
+   three.js and the model load only after "Click here to view".
    ============================================================ */
 
 const dock = document.getElementById('car-dock');
 const head = document.getElementById('car-min');
 const stage = document.getElementById('car-stage');
 const msg = document.getElementById('car-msg');
+const loadBtn = document.getElementById('car-load');
 const STORE = 'mjp-car';
 const PX = 2; // CSS pixels per rendered pixel
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let viewer = null; // Promise<{ play, pause }> once started
 
-/* ---------------- open / minimize ---------------- */
+/* ---------------- open / minimize / load ----------------
+   Nothing heavy loads on page load: the window shows a "Click here to view"
+   button, and three.js plus the model load only when someone presses it.
+   Minimizing folds the window to its title bar (remembered per browser). */
 function setOpen(open, save) {
   dock.dataset.state = open ? 'open' : 'min';
   head.setAttribute('aria-expanded', String(open));
   head.title = open ? 'Minimize' : 'Show the car';
   if (save) { try { localStorage.setItem(STORE, open ? 'open' : 'min'); } catch (e) { /* private mode */ } }
-  if (!open) { if (viewer) viewer.then((v) => v && v.pause()); return; }
-  if (!document.documentElement.classList.contains('unlocked')) return; // started on unlock
-  if (!viewer) viewer = createViewer().catch((err) => { console.error(err); fail(); return null; });
-  viewer.then((v) => v && v.play());
+  if (viewer) viewer.then((v) => v && (open ? v.play() : v.pause()));
+}
+
+function load() {
+  if (viewer) return;
+  loadBtn.hidden = true;
+  msg.hidden = false;
+  dock.classList.add('loaded');
+  viewer = createViewer().catch((err) => { console.error(err); fail(); return null; });
+  viewer.then((v) => { if (v) { v.play(); stage.focus({ preventScroll: true }); } });
 }
 
 let saved = null;
 try { saved = localStorage.getItem(STORE); } catch (e) { /* private mode */ }
-setOpen(saved ? saved === 'open' : innerWidth >= 700, false);
+setOpen(saved !== 'min', false);
 head.addEventListener('click', () => setOpen(dock.dataset.state !== 'open', true));
-
-// The dashboard sits behind a password gate; wait for it before loading anything.
-new MutationObserver(() => {
-  if (dock.dataset.state === 'open') setOpen(true, false);
-}).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+loadBtn.addEventListener('click', load);
 
 function fail() {
   msg.hidden = false;
@@ -163,7 +169,7 @@ async function createViewer() {
   const box = new THREE.Box3().setFromObject(car);
   const center = box.getCenter(new THREE.Vector3());
   const radius = box.getSize(new THREE.Vector3()).length() / 2;
-  const dist = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.7;
+  const dist = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.6;
   center.y *= 0.8;
   camera.position.set(center.x + dist * 0.62, center.y + dist * 0.36, center.z + dist * 0.70);
   camera.lookAt(center);

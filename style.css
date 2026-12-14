@@ -660,14 +660,8 @@ td .by { color: var(--muted); font-size: var(--t-xs); }
 }
 
 /* ---------- MJP-01 car window (car.js) ---------- */
-.car-dock {
-  position: fixed;
-  right: 18px;
-  bottom: 18px;
-  z-index: 30;
-  width: min(460px, calc(100vw - 36px));
-  padding: 4px 10px 10px;
-}
+/* sits under the title and Window boxes, full width */
+.car-dock { margin-bottom: var(--gap); padding: 4px 14px 12px; }
 .car-head {
   display: flex;
   align-items: center;
@@ -703,17 +697,25 @@ td .by { color: var(--muted); font-size: var(--t-xs); }
 
 .car-stage {
   position: relative;
-  aspect-ratio: 16 / 10;
+  height: clamp(210px, 30vw, 360px);
   border-radius: 3px;
   background:
     radial-gradient(ellipse 70% 60% at 50% 70%, rgba(124, 244, 255, 0.10), transparent 70%),
     var(--well);
   box-shadow: inset 0 0 0 1px var(--well-line);
   overflow: hidden;
-  cursor: grab;
-  touch-action: none;
 }
+/* drag and touch belong to the car only once it has loaded, so the page still scrolls before that */
+.car-dock.loaded .car-stage { cursor: grab; touch-action: none; }
 .car-stage.dragging { cursor: grabbing; }
+.car-load { /* centred without transform: Materia's pressed state uses transform */
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
+  white-space: nowrap;
+}
 .car-canvas {
   position: absolute; inset: 0;
   width: 100%; height: 100%;
@@ -729,12 +731,14 @@ td .by { color: var(--muted); font-size: var(--t-xs); }
   text-align: center;
   padding: 0 20px;
 }
+.car-msg[hidden], .car-load[hidden] { display: none; }
 .car-hint { margin-top: 8px; font-size: var(--t-xs); color: var(--muted); }
+.car-dock:not(.loaded) .car-hint { display: none; }
 .hint-touch { display: none; }
 @media (pointer: coarse) { .hint-touch { display: inline; } .hint-mouse { display: none; } }
 
-/* minimized: just the title bar, tucked in the corner */
-.car-dock[data-state="min"] { width: auto; padding: 2px 10px 0; }
+/* minimized: just the title bar */
+.car-dock[data-state="min"] { padding: 2px 14px 0; }
 .car-dock[data-state="min"] .car-head { padding: 4px 2px 6px; }
 .car-dock[data-state="min"] .car-body { display: none; }
 .car-dock[data-state="min"] .car-icon::after { /* restore box */
@@ -744,7 +748,3 @@ td .by { color: var(--muted); font-size: var(--t-xs); }
   border-top-width: 4px;
 }
 .car-dock[data-state="min"] .car-head:hover .car-icon::after { border-color: var(--cyan-hi); background: none; }
-
-@media (max-width: 560px) {
-  .car-dock { right: 10px; bottom: 10px; width: calc(100vw - 20px); }
-}
