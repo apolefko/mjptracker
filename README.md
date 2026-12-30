@@ -23,5 +23,3 @@ The password gate is a simple client-side check (SHA-256 hash compare). It keeps
 
 GitHub Pages lets browsers cache every file for 10 minutes. So that a new deploy never mixes a fresh `index.html` with stale `style.css`/`app.js`/`data.js`/`car.js`/`dogs.js`/`viewer.js`, those are linked with a `?v=` version in `index.html`. **Bump that `v` (all of them, same value) whenever you change any of those files or a model.** car.js and dogs.js pass their own `v` on to viewer.js, which passes it on to the models. The vendored files never change, so they aren't versioned.
 
-
-If a Pages deploy sits in the queue without starting, pushing a new commit to `main` starts a fresh one.
