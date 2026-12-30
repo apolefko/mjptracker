@@ -169,7 +169,15 @@
   // MJP's own weight track: average × (1 + z·SD) from the 20-week scan percentile.
   var SCAN = D.scan, MJP_K = 1 + SCAN.z * SCAN.sd;
   function mjpOz(wk) { return wk >= SCAN.wk ? D.hadlockGrams(wk) * MJP_K / 28.3495 : null; }
-  function fmtLb(oz) { return (oz / 16).toFixed(2) + ' lb'; }
+  // Latest scan: the measured weight as a multiple of that day's average sets the new track.
+  var NEW = D.latest, NEW_WK = NEW.days / 7, NEW_SCAN_WK = Math.floor(NEW_WK);
+  var NEW_K = NEW.oz * 28.3495 / D.hadlockGrams(NEW_WK);
+  var NEW_PCT = NEW.pct.replace('>', '&gt;');
+  // The scan week shows the measured weight itself; later weeks are projected.
+  function newOz(wk) {
+    if (wk < NEW_SCAN_WK) return null;
+    return wk <= NEW_WK ? NEW.oz : D.hadlockGrams(wk) * NEW_K / 28.3495;
+  }
   function interp(key, wkFrac) {
     var w = Math.max(4, Math.min(42, wkFrac));
     var a = sizeFor(Math.floor(w)), b = sizeFor(Math.ceil(w));
@@ -285,10 +293,11 @@
       { w: 20, t: '20w scan · 67th pct' },
       { w: 27, t: 'T2 done' },
       { w: 37, t: 'Early term' },
-      { w: 40, t: 'Due', due: true }
+      { w: 40, t: 'Due', due: true },
+      { w: NEW_WK, t: 'Scan · ' + NEW_PCT + ' pct', low: true }
     ];
     var mk = marks.map(function (m) {
-      return '<span class="tl-mark' + (m.due ? ' due' : '') + (ga >= m.w * 7 ? ' past' : '') + '" style="left:' + p(m.w) + '">' +
+      return '<span class="tl-mark' + (m.due ? ' due' : '') + (m.low ? ' low' : '') + (ga >= m.w * 7 ? ' past' : '') + '" style="left:' + p(m.w) + '">' +
         '<b>' + m.t + '</b><em>' + (m.d || fmtDate(dateAt(m.w))) + '</em></span>';
     }).join('');
     var pctDone = Math.min(100, ga / 280 * 100);
@@ -325,9 +334,11 @@
     var todayWk = Math.max(4, Math.min(42, Math.floor(ga / 7)));
     var wk = scrubWk || todayWk;
     var s = sizeFor(wk);
+    var obj = wk === NEW_SCAN_WK ? NEW.like : s; // scan week: match MJP's measured weight
+    var who = wk > NEW_SCAN_WK ? 'an average baby' : 'MJP';
     var scrubbing = wk !== todayWk;
     $('sz-week').textContent = 'Wk ' + wk;
-    $('sz-h').textContent = (scrubbing ? 'At week ' + wk + ' MJP is' : 'This week MJP is') + ' about as ' + (s.by === 'heavy' ? 'heavy' : 'long') + ' as a';
+    $('sz-h').textContent = (scrubbing ? 'At week ' + wk + ' ' : 'This week ') + who + ' is about as ' + (obj.by === 'heavy' ? 'heavy' : 'long') + ' as a';
     var off = wk * 7 - ga;
     $('scrub-when').textContent = fmtDate(dateAt(wk), { weekday: 'short' }) + ' – ' + fmtDate(dateAt(wk + 1) - DAY) +
       (scrubbing ? ' · ' + (off > 0 ? 'starts in ' + off + 'd' : 'started ' + Math.abs(off) + 'd ago') : ' · this week');
@@ -335,12 +346,17 @@
     $('scrub-out').textContent = 'Wk ' + wk;
     $('scrub-today').hidden = !scrubbing;
     $('size-panel').classList.toggle('scrubbing', scrubbing);
-    $('sz-name').textContent = s.name;
-    $('sz-ref').textContent = (s.by === 'heavy' ? 'Matched by weight' : 'Matched by length') + ' · ' + s.name.toLowerCase() + ' ≈ ' + s.ref;
-    var est = mjpOz(wk);
+    $('sz-name').textContent = obj.name;
+    $('sz-ref').textContent = (obj !== s ? 'Matched to his scan weight' : s.by === 'heavy' ? 'Matched by weight' : 'Matched by length') + ' · ' + obj.name.toLowerCase() + ' ≈ ' + obj.ref;
+    var was = mjpOz(wk), cur = newOz(wk), est = cur || was;
     $('sz-mjp-wrap').hidden = est == null;
-    if (est != null) $('sz-mjp').textContent = fmtWt(est);
-    emojiOrGlyph($('sz-emoji'), s);
+    if (est != null) {
+      $('sz-mjp-l').textContent = wk === NEW_SCAN_WK ? 'MJP scan · ' + NEW.pct : 'MJP est · ' + (cur ? NEW.pct : '67th');
+      $('sz-mjp').textContent = fmtWt(est);
+    }
+    $('sz-old-wrap').hidden = cur == null;
+    if (cur != null) $('sz-old').textContent = fmtWt(wk === NEW_SCAN_WK ? mjpOz(NEW_WK) : was);
+    emojiOrGlyph($('sz-emoji'), obj);
     $('sz-len').textContent = fmtLen(s.len);
     $('sz-wt').textContent = fmtWt(s.oz);
     var MAX = 22;
@@ -361,14 +377,37 @@
         '<div class="mono">' + fmtLen(x.len).split(' · ')[0] + ' · ' + fmtWt(x.oz).split(' · ')[0] + '</div>';
       el.style.visibility = '';
     }
-    mini($('sz-prev'), 'Last week', wk - 1);
-    mini($('sz-next'), 'Next week', wk + 1);
+    mini($('sz-prev'), 'Avg last week', wk - 1);
+    mini($('sz-next'), 'Avg next week', wk + 1);
 
     $('size-table').querySelector('tbody').innerHTML = D.sizes.map(function (x) {
-      var e = mjpOz(x.wk);
+      var e = mjpOz(x.wk), n = newOz(x.wk);
       return '<tr' + (x.wk === wk ? ' class="cur"' : '') + '><td>' + x.wk + '</td><td>' +
         (x.emoji ? x.emoji + ' ' : '') + x.name + ' <span class="by">(' + (x.by === 'heavy' ? 'weight' : 'length') + ')</span></td><td>' +
-        fmtLen(x.len) + '</td><td>' + fmtWt(x.oz) + '</td><td>' + (e ? fmtWt(e) : '—') + '</td></tr>';
+        fmtLen(x.len) + '</td><td>' + fmtWt(x.oz) + '</td><td>' + (e ? fmtWt(e) : '—') + '</td><td>' +
+        (n ? fmtWt(n) + (x.wk === NEW_SCAN_WK ? ' (scan)' : '') : '—') + '</td></tr>';
+    }).join('');
+  }
+
+  /* ---------------- latest scan vs the 67th-percentile track ---------------- */
+  function lbOz(oz) { return fmtWt(oz).split(' · ')[0]; }
+  function renderScan() {
+    var avg = D.hadlockGrams(NEW_WK) / 28.3495, was = mjpOz(NEW_WK);
+    $('sc-tag').textContent = NEW.flag + ' · ' + NEW.pct + ' pct';
+    $('sc-when').textContent = NEW.date + ' · ' + gaStr(NEW.days);
+    $('sc-now').textContent = lbOz(NEW.oz);
+    $('sc-was').textContent = lbOz(was);
+    $('sc-diff').textContent = '+' + lbOz(NEW.oz - was).replace(/^0 lb /, '');
+    $('sc-pct').textContent = '+' + Math.round((NEW.oz / was - 1) * 100) + '%';
+    $('sc-bars').innerHTML = [
+      ['now', 'Scan · ' + NEW_PCT, NEW.oz], ['was', '67th track', was], ['avg', 'Average (50th)', avg]
+    ].map(function (b) {
+      return '<div class="sc-bar ' + b[0] + '"><span class="sc-bar-l">' + b[1] + '</span>' +
+        '<span class="sc-bar-t"><i style="width:' + (b[2] / NEW.oz * 100).toFixed(1) + '%"></i></span>' +
+        '<span class="sc-bar-v">' + lbOz(b[2]) + '</span></div>';
+    }).join('');
+    $('sc-proj').innerHTML = [37, 39, 40].map(function (w) {
+      return '<tr><td>' + w + 'w' + (w === 40 ? ' · due' : '') + '</td><td>' + lbOz(mjpOz(w)) + '</td><td>' + lbOz(newOz(w)) + '</td></tr>';
     }).join('');
   }
 
@@ -400,7 +439,7 @@
     if (old) old.remove();
 
     var W = Math.max(300, host.clientWidth);
-    var compact = W < 520;
+    var compact = W < 520, stack = W < 900, newMark;
     var m = { l: compact ? 34 : 44, r: 12, t: 22 };
     var paneH = compact ? 110 : 130, gap = 30, axisH = 22;
     var H = m.t + paneH * 2 + gap + axisH;
@@ -409,13 +448,13 @@
 
     var panes = [
       { key: 'len', title: 'LENGTH · IN', max: 22, ticks: [0, 5, 10, 15, 20], top: m.t, val: function (s) { return s.len; } },
-      { key: 'wt', title: 'WEIGHT · LB', max: 10, ticks: [0, 2, 4, 6, 8, 10], top: m.t + paneH + gap, val: function (s) { return s.oz / 16; } }
+      { key: 'wt', title: 'WEIGHT · LB', max: 12, ticks: [0, 2, 4, 6, 8, 10, 12], top: m.t + paneH + gap, val: function (s) { return s.oz / 16; } }
     ];
 
     var svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', 'Average length and weight by week of pregnancy, with a marker at today.');
+    svg.setAttribute('aria-label', 'Average length and weight by week of pregnancy, with MJP’s 67th-percentile track, his latest scan and a marker at today.');
     var out = [];
     function el(name, attrs, text) {
       var a = Object.keys(attrs).map(function (k) { return k + '="' + attrs[k] + '"'; }).join(' ');
@@ -468,19 +507,29 @@
         var pts = [];
         for (var w = SCAN.wk; w <= X1; w++) pts.push([w, mjpOz(w) / 16]);
         var mpath = pts.map(function (q, i) { return (i ? 'L' : 'M') + x(q[0]).toFixed(1) + ' ' + y(q[1]).toFixed(1); }).join('');
-        el('path', { 'class': 'line-mjp', d: mpath });
+        el('path', { 'class': 'line-old', d: mpath });
         var sx = x(SCAN.wk), sy = y(mjpOz(SCAN.wk) / 16);
         el('rect', { 'class': 'scan-mk', x: sx - 4.5, y: sy - 4.5, width: 9, height: 9, transform: 'rotate(45 ' + sx + ' ' + sy + ')' });
         el('text', { 'class': 'scan-t', x: sx, y: sy - 10, 'text-anchor': 'middle' }, '20w scan · 67th');
-        var last = pts[pts.length - 1];
+        // latest scan and the new projection from it
+        var npts = [[NEW_WK, NEW.oz / 16]];
+        for (var nw = NEW_SCAN_WK + 1; nw <= X1; nw++) npts.push([nw, newOz(nw) / 16]);
+        el('path', { 'class': 'line-mjp', d: npts.map(function (q, i) { return (i ? 'L' : 'M') + x(q[0]).toFixed(1) + ' ' + y(q[1]).toFixed(1); }).join('') });
+        var qx = x(NEW_WK), qy = y(NEW.oz / 16);
+        newMark = function () {
+          el('rect', { 'class': 'scan-mk', x: qx - 5.5, y: qy - 5.5, width: 11, height: 11, transform: 'rotate(45 ' + qx + ' ' + qy + ')' });
+          el('text', { 'class': 'scan-t', x: qx - 12, y: qy + 4, 'text-anchor': 'end' }, (compact ? '' : NEW.date + ' scan · ') + lbOz(NEW.oz));
+        };
         // legend (top-right of the weight pane)
-        var lx = m.l + (compact ? 8 : 150), ly = p.top + (compact ? 30 : 8);
+        var lx = m.l + (stack ? 8 : 150), ly = p.top + (stack ? 30 : 8);
         el('line', { 'class': 'line-past', x1: lx, x2: lx + 18, y1: ly, y2: ly });
         el('text', { x: lx + 23, y: ly + 3 }, 'Average (50th)');
-        var lx2 = compact ? lx : lx + 150, ly2 = compact ? ly + 18 : ly;
-        el('line', { 'class': 'line-mjp', x1: lx2, x2: lx2 + 18, y1: ly2, y2: ly2 });
-        el('text', { x: lx2 + 23, y: ly2 + 3 }, 'MJP · 67th');
-        void last;
+        var lx2 = stack ? lx : lx + 150, ly2 = stack ? ly + 18 : ly;
+        el('line', { 'class': 'line-old', x1: lx2, x2: lx2 + 18, y1: ly2, y2: ly2 });
+        el('text', { x: lx2 + 23, y: ly2 + 3 }, 'Was · 67th');
+        var lx3 = stack ? lx : lx2 + 130, ly3 = stack ? ly2 + 18 : ly;
+        el('line', { 'class': 'line-mjp', x1: lx3, x2: lx3 + 18, y1: ly3, y2: ly3 });
+        el('text', { x: lx3 + 23, y: ly3 + 3 }, 'MJP now · ' + NEW_PCT);
       }
     });
 
@@ -500,6 +549,8 @@
     });
     el('text', { 'class': 'now-t', x: nx + 5, y: xb - 4 }, 'NOW');
 
+    newMark(); // on top of the now line, which sits on it on scan day
+
     // crosshair group + hit area
     el('g', { id: 'cross', style: 'display:none' });
     el('rect', { id: 'hit', x: m.l, y: m.t - 4, width: W - m.l - m.r, height: xb - m.t + 4, fill: 'transparent' });
@@ -518,17 +569,19 @@
     function crossAt(wk) {
       var r = svg.getBoundingClientRect();
       var scale = W / r.width;
-      var s = sizeFor(wk), cx = x(wk);
+      var s = sizeFor(wk), cx = x(wk), n = wk > NEW_WK ? newOz(wk) : null;
       cross.style.display = '';
       cross.innerHTML =
         '<line class="cross-l" x1="' + cx + '" x2="' + cx + '" y1="' + (m.t - 4) + '" y2="' + xb + '"/>' +
         '<circle class="cross-dot" cx="' + cx + '" cy="' + panes[0].y(s.len) + '" r="4"/>' +
         '<circle class="cross-dot" cx="' + cx + '" cy="' + panes[1].y(s.oz / 16) + '" r="4"/>' +
-        (mjpOz(wk) ? '<circle class="cross-dot mjp" cx="' + cx + '" cy="' + panes[1].y(mjpOz(wk) / 16) + '" r="4"/>' : '');
+        (mjpOz(wk) ? '<circle class="cross-dot mjp" cx="' + cx + '" cy="' + panes[1].y(mjpOz(wk) / 16) + '" r="4"/>' : '') +
+        (n ? '<circle class="cross-dot mjp" cx="' + cx + '" cy="' + panes[1].y(n / 16) + '" r="4"/>' : '');
       tip.innerHTML = '<b>Week ' + wk + ' · ' + s.name + '</b>' +
         '<div class="row"><span>Length</span><span>' + fmtLen(s.len).split(' · ')[0] + '</span></div>' +
         '<div class="row"><span>Weight (avg)</span><span>' + fmtWt(s.oz).split(' · ')[0] + '</span></div>' +
-        (mjpOz(wk) ? '<div class="row"><span>MJP · 67th</span><span>' + fmtWt(mjpOz(wk)).split(' · ')[0] + '</span></div>' : '');
+        (mjpOz(wk) ? '<div class="row"><span>67th track</span><span>' + lbOz(mjpOz(wk)) + '</span></div>' : '') +
+        (n ? '<div class="row"><span>MJP · ' + NEW_PCT + '</span><span>' + lbOz(n) + '</span></div>' : '');
       tip.hidden = false;
       var left = cx / scale + 14;
       if (left + tip.offsetWidth > r.width) left = cx / scale - tip.offsetWidth - 14;
@@ -553,7 +606,7 @@
     frac = Math.max(4, Math.min(42, frac));
     $('live-len').textContent = 'LEN ' + interp('len', frac).toFixed(2) + ' in';
     $('live-wt').textContent = 'WT ' + (interp('oz', frac) / 16).toFixed(2) + ' lb';
-    $('live-mjp').textContent = frac >= SCAN.wk ? 'MJP ' + (interp('oz', frac) * MJP_K / 16).toFixed(2) + ' lb' : '';
+    $('live-mjp').textContent = frac >= SCAN.wk ? 'MJP ' + (interp('oz', frac) * (frac >= NEW_WK ? NEW_K : MJP_K) / 16).toFixed(2) + ' lb' : '';
     return frac;
   }
 
@@ -620,6 +673,7 @@
   }
   function start() {
     renderChecklist();
+    renderScan();
     tickClock();
     daily();
     setInterval(tickClock, 1000);

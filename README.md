@@ -4,7 +4,7 @@ A small password-gated dashboard counting down to MJP's due date (Jan 29, 2027).
 
 Plain HTML/CSS/JS, no build step. Served by GitHub Pages from `main` at https://mjptracker.com.
 
-- `data.js`: due date, checklist items (`done: true` to check one off), and week-by-week sizes
+- `data.js`: due date, checklist items (`done: true` to check one off), week-by-week sizes, and scan results (`scan` is the 20-week one, `latest` the newest; the Latest scan panel compares them)
 - `app.js`: countdown, start lights, term tracker, size card, telemetry chart, password gate
 - `style.css`: dashboard layout and race-track pieces, drawn with Materia UI tokens
 - `viewer.js`: the shared 3D window used by both car.js and dogs.js. Nothing loads until someone presses "Click here to view". The title bar minimizes the box (remembered per browser). Stop or Minimize shuts it down completely (aborts any download, stops rendering, frees the GPU) and goes back to "Click here to view"; it also pauses while scrolled out of view.

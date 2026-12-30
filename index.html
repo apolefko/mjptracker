@@ -23,7 +23,7 @@
   <!-- Materia UI (materia-ui.com) · @bruceblay/materia-ui-css v0.1.3, vendored -->
   <link rel="stylesheet" href="vendor/materia-ui/mako.min.css">
   <!-- ?v= is a cache-buster: bump it on every deploy so browsers never mix old and new files -->
-  <link rel="stylesheet" href="style.css?v=20261214d">
+  <link rel="stylesheet" href="style.css?v=20261230a">
   <!-- three.js r187, vendored; viewer.js loads it only after "Click here to view" -->
   <script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.js" } }</script>
 </head>
@@ -130,6 +130,28 @@
         <p class="lights-hint">Tap the lights for a race start</p>
       </section>
 
+      <!-- Latest scan vs the earlier 67th-percentile track -->
+      <section class="panel mako-window scan" aria-labelledby="sc-h">
+        <div class="panel-head">
+          <h2 id="sc-h" class="label mako-label">Latest scan · <span id="sc-when">—</span></h2>
+          <span class="tag mako-badge mako-badge--yellow" id="sc-tag">—</span>
+        </div>
+        <div class="sc-stats">
+          <div><span class="label mako-label">MJP now</span><span class="mono sc-big" id="sc-now">—</span></div>
+          <div><span class="label mako-label">67th track said</span><span class="mono" id="sc-was">—</span></div>
+          <div><span class="label mako-label">Difference</span><span class="mono" id="sc-diff">—</span></div>
+          <div><span class="label mako-label">Vs 67th track</span><span class="mono" id="sc-pct">—</span></div>
+        </div>
+        <div class="sc-cols">
+          <div class="sc-bars" id="sc-bars"></div>
+          <table class="mako-table sc-table">
+            <thead><tr><th>Projected</th><th>67th</th><th>&gt;99th</th></tr></thead>
+            <tbody id="sc-proj"></tbody>
+          </table>
+        </div>
+        <p class="chart-foot">LGA means large for gestational age. The 67th percentile came from his 20-week scan. Scan weights are estimates, and late in pregnancy they can be off by 10–15% either way, so treat the projections as rough.</p>
+      </section>
+
       <!-- Term window -->
       <section class="panel mako-window term" aria-labelledby="tw-h">
         <div class="panel-head">
@@ -173,7 +195,8 @@
             <div class="size-stats">
               <div><span class="label mako-label">Avg length</span><span class="mono" id="sz-len">—</span></div>
               <div><span class="label mako-label">Avg weight</span><span class="mono" id="sz-wt">—</span></div>
-              <div id="sz-mjp-wrap" class="mjp-stat"><span class="label mako-label">MJP est · 67th</span><span class="mono" id="sz-mjp">—</span></div>
+              <div id="sz-mjp-wrap" class="mjp-stat"><span class="label mako-label" id="sz-mjp-l">MJP est · 67th</span><span class="mono" id="sz-mjp">—</span></div>
+              <div id="sz-old-wrap" class="mjp-stat old"><span class="label mako-label">67th track said</span><span class="mono" id="sz-old">—</span></div>
             </div>
           </div>
         </div>
@@ -211,12 +234,12 @@
         <div class="chart" id="chart">
           <div class="chart-tip mako-window mako-window--compact" id="chart-tip" hidden></div>
         </div>
-        <p class="chart-foot">Blue line: average size (solid is done, dashed is still to come). Yellow line: MJP's projected weight if he stays at the 67th percentile from his 20-week scan. That's an estimate, and babies often drift between percentiles. Weight from week 20 uses the Hadlock ultrasound standard; earlier weeks and length use standard week-by-week averages. Length is crown to rump until week 20 and head to heel after, so the line jumps there.</p>
+        <p class="chart-foot">Blue line: average size (solid is done, dashed is still to come). Dashed yellow line: the earlier projection, at the 67th percentile from his 20-week scan. Solid yellow line: the new projection from his Dec 30 scan (7 lb 15 oz, &gt;99th percentile). Both are estimates, and babies often drift between percentiles. Weight from week 20 uses the Hadlock ultrasound standard; earlier weeks and length use standard week-by-week averages. Length is crown to rump until week 20 and head to heel after, so the line jumps there.</p>
         <details class="table-view">
           <summary><span class="mako-accordion-caret" aria-hidden="true">▶</span> Week-by-week table</summary>
           <div class="table-scroll mako-scroll">
             <table class="mako-table" id="size-table">
-              <thead><tr><th>Week</th><th>About as big as</th><th>Avg length</th><th>Avg weight</th><th>MJP · 67th</th></tr></thead>
+              <thead><tr><th>Week</th><th>About as big as</th><th>Avg length</th><th>Avg weight</th><th>Was · 67th</th><th>MJP now · &gt;99th</th></tr></thead>
               <tbody></tbody>
             </table>
           </div>
@@ -251,9 +274,9 @@
     </footer>
   </div>
 
-  <script src="data.js?v=20261214d"></script>
-  <script src="app.js?v=20261214d"></script>
-  <script type="module" src="car.js?v=20261214d"></script>
-  <script type="module" src="dogs.js?v=20261214d"></script>
+  <script src="data.js?v=20261230a"></script>
+  <script src="app.js?v=20261230a"></script>
+  <script type="module" src="car.js?v=20261230a"></script>
+  <script type="module" src="dogs.js?v=20261230a"></script>
 </body>
 </html>

@@ -70,6 +70,13 @@
     // z for the 67th percentile = 0.4399 (standard normal).
     scan: { wk: 20, pct: 67, z: 0.4399, sd: 0.127 },
 
+    // Latest scan (Dec 30, 2026 = 35w5d): 7 lb 15 oz, LGA (large for gestational age).
+    // days = gestational age in days; oz = estimated weight; like = a comparison object of that weight.
+    latest: {
+      days: 250, date: 'Dec 30', oz: 7 * 16 + 15, pct: '>99th', flag: 'LGA',
+      like: { by: 'heavy', name: 'Small watermelon', emoji: '🍉', ref: '~8 lb' }
+    },
+
     hadlockGrams: hadlockGrams,
 
     // Checklist. Set done: true to check an item off.
